@@ -52,6 +52,7 @@ When a turn completes, a short tone plays where the platform has a player. When 
 - Claude Code 2.1.325 or later, in the terminal or in Claude Desktop
 - In the terminal, a [Nerd Font](https://www.nerdfonts.com/) for the icons (developed with MartianMono Nerd Font in Windows Terminal). Without one, set Icons to `unicode` on the Look page and the pane draws plain symbols instead
 - Claude Desktop needs nothing: it draws the icons and capsules as vector shapes automatically
+- The terminal's [status line](#the-status-line) needs `bash` 4 or later and `jq`. Without them the plugin draws none, and everything else works
 
 ## Install
 
@@ -136,7 +137,7 @@ What is drawn around the prompt box: the band above it and, in a terminal, the s
 | · vim mode | on, off | on |
 
 - **Activity band**: kept once for the terminal and once for Claude Desktop, like every setting outside the Look page
-- **Status line**: the [script in `extras/statusline`](#optional-matching-status-line), which has to be set up first. Each capsule has a switch, and with the line itself off the script draws nothing. A change shows the next time the line redraws
+- **Status line**: the plugin's own [status line](#the-status-line). Each capsule has a switch, and with the line itself off nothing is drawn. A change shows the next time the line redraws. Where your settings name a `statusLine` of their own, that one is drawn instead, and these switches reach it only if it runs this plugin's script
 
 ### Alerts
 
@@ -148,20 +149,17 @@ What is drawn around the prompt box: the band above it and, in a terminal, the s
 
 - **Completion sound**: macOS plays it with `afplay`; a Windows or Linux terminal has no player and stays silent
 
-## Optional: matching status line
+## The status line
 
-`extras/statusline/statusline-command.sh` is a status line in the same capsule style: model and effort, directory, git branch, context %, cost and vim mode. It needs `bash` 4 or later and `jq`; `git` is optional. It respects `NO_COLOR`.
+In a terminal the plugin draws a status line in the same capsule style: model and effort, directory, git branch, context %, cost and vim mode. It is the script `extras/statusline/statusline-command.sh`, which needs `bash` 4 or later and `jq`; `git` is optional. It respects `NO_COLOR`.
 
-Copy it to `~/.claude/statusline-command.sh` and add this to `~/.claude/settings.json`:
+There is nothing to set up. Where your settings name no `statusLine`, the plugin names its own script as the one to run. It does so without writing to `settings.json`, so a tool that rewrites that file cannot lose the line, and an update of the plugin updates the script with it.
 
-```json
-"statusLine": {
-  "type": "command",
-  "command": "bash \"$HOME/.claude/statusline-command.sh\""
-}
-```
+A `statusLine` you set yourself, in any settings file, is left alone and is the one drawn. Take that key out and the plugin's line is back, from the next session at the latest.
 
-It follows the palette, and draws the capsules the Prompt page leaves on. The plugin keeps both as text in `nightpub-ui/palette` under the Claude configuration directory (`~/.claude`, or `CLAUDE_CONFIG_DIR`): one line for the palette's colours and, where a capsule is hidden, a second naming the capsules to draw. It writes the file when a session starts and when either changes. The script reads the two lines as text, never runs them, and takes each only if it holds nothing but what it expects. Otherwise it draws every capsule in Catppuccin Mocha, as it does without the plugin. In a NightPub palette the capsules use fewer hues: the accent for the model, plain capsules for the directory and the cost.
+If you set the script up by hand for an earlier version, with a copy in `~/.claude` and a `statusLine` in `settings.json`, that copy keeps being the one drawn. Remove the key, and the copy, to have the plugin run the script it ships. To keep the copy instead, copy the new script over it: the capsule switches need the current one.
+
+The script follows the palette, and draws the capsules the Prompt page leaves on. The plugin keeps both as text in `nightpub-ui/palette` under the Claude configuration directory (`~/.claude`, or `CLAUDE_CONFIG_DIR`): one line for the palette's colours and, where a capsule is hidden, a second naming the capsules to draw. It writes the file when a session starts and when either changes. The script reads the two lines as text, never runs them, and takes each only if it holds nothing but what it expects. Otherwise it draws every capsule in Catppuccin Mocha, as it does without the plugin. In a NightPub palette the capsules use fewer hues: the accent for the model, plain capsules for the directory and the cost.
 
 ## Upgrading from capsule-panel
 
@@ -170,7 +168,7 @@ It follows the palette, and draws the capsules the Prompt page leaves on. The pl
 - Remove `capsule-panel`, then install `nightpub-ui` as above. Running both draws two panes
 - Settings start from the new defaults, which show less than 0.4.1 did. Everything 0.4.1 showed is still there, behind its switch on the Panel page
 - The spend history starts again. To keep it, copy the `spend/…` entries from the old plugin's store file into the new one's while no session is running: the files are in `~/.claude/plugins/store/`, one JSON file a plugin, named after it
-- If you use the status line, copy the new script over the old one
+- If you set the status line up by hand, take its `statusLine` out of `settings.json` and the plugin runs its own. See [The status line](#the-status-line)
 
 ## Development
 

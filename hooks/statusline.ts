@@ -4,8 +4,11 @@ import type { PaletteChoice } from './look'
 import { PALETTES } from './palettes'
 import type { Palette } from './palettes'
 
-// The status line is a shell script the terminal runs on its own: it cannot
-// read the store. So what it needs is left where two `read`s find it, in
+// The status line is a shell script the terminal runs on its own. Where the
+// settings name no `statusLine`, the plugin's `settings.read` hook names this
+// one (statuslineCommand); a `statusLine` of the person's own is left alone.
+//
+// The script cannot read the store. So what it needs is left where two `read`s find it, in
 // `<config>/nightpub-ui/palette`, a line each:
 //
 //   nightpub-ui/1 <palette id> <nine R;G;B colours> end      (or: nightpub-ui/1 off end)
@@ -51,6 +54,23 @@ export const paletteLine = (choice: PaletteChoice): string =>
  */
 export const statuslineText = (choice: PaletteChoice, shown: readonly Capsule[]): string =>
   paletteLine(choice) + (shown.length === CAPSULES.length ? '' : `${[MAGIC, 'show', ...shown, 'end'].join(' ')}\n`)
+
+// The script itself, in the plugin's own folder.
+const SCRIPT = 'extras/statusline/statusline-command.sh'
+// A path that reads the same between double quotes as it is written.
+const PLAIN_PATH = /^[A-Za-z0-9_@%+=:,./ -]+$/
+
+/**
+ * The command a terminal runs to draw the status line: bash, on the script
+ * the plugin ships under `root`, its own directory. The path is spelled with
+ * forward slashes, which bash reads on Windows too, and quoted whole, so a
+ * directory with a space in its name, or any other character, is one word.
+ */
+export const statuslineCommand = (root: string): string => {
+  const folder = root.split('\\').join('/').replace(/\/+$/, '')
+  const path = `${folder}/${SCRIPT}`
+  return PLAIN_PATH.test(path) ? `bash "${path}"` : `bash '${path.split("'").join("'\\''")}'`
+}
 
 /** Where the file is: under the configuration directory, the one the status line script looks in. */
 async function paletteFile($: EngineInterface): Promise<string | undefined> {

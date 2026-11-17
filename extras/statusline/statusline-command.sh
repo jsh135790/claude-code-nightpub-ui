@@ -26,27 +26,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 1. Every field in one jq pass, joined by the unit separator so empty
-#    fields survive the read.
-# ---------------------------------------------------------------------------
-FIELDS=""
-if [[ -n "$JQ" ]]; then
-  FIELDS=$(printf '%s' "$INPUT" | "$JQ" -r '
-    [ (.model.display_name // "" | sub("^Claude "; "") | sub(" ?\\(1M context\\)"; " 1M")),
-      .effort.level,
-      .thinking.enabled,
-      (.cwd // .workspace.current_dir),
-      (.worktree.branch // .workspace.git_worktree),
-      .pr.number,
-      .context_window.used_percentage,
-      .cost.total_cost_usd,
-      .vim.mode
-    ] | map(if . == null then "" else tostring end) | join("\u001f")' 2>/dev/null)
-fi
-IFS=$'\x1f' read -r MODEL EFFORT THINKING CWD WT_BRANCH PR_NUM CTX COST VIM <<<"$FIELDS"
-
-# ---------------------------------------------------------------------------
-# 2. What the nightpub-ui plugin left for this script, in
+# 1. What the nightpub-ui plugin left for this script, in
 #    <config>/nightpub-ui/palette, a line each:
 #        nightpub-ui/1 <id> <nine R;G;B colours> end
 #        nightpub-ui/1 show <capsules> end
@@ -84,6 +64,28 @@ if (( ${#S[@]} >= 3 )) && [[ "${S[0]}" == "nightpub-ui/1" && "${S[1]}" == "show"
   (( is_list )) && SHOW=$picked
 fi
 shows() { [[ "$SHOW" == *" $1 "* ]]; }
+# The line itself off: nothing to draw, so nothing is asked of jq or git
+[[ "$SHOW" == " " ]] && exit 0
+
+# ---------------------------------------------------------------------------
+# 2. Every field in one jq pass, joined by the unit separator so empty
+#    fields survive the read.
+# ---------------------------------------------------------------------------
+FIELDS=""
+if [[ -n "$JQ" ]]; then
+  FIELDS=$(printf '%s' "$INPUT" | "$JQ" -r '
+    [ (.model.display_name // "" | sub("^Claude "; "") | sub(" ?\\(1M context\\)"; " 1M")),
+      .effort.level,
+      .thinking.enabled,
+      (.cwd // .workspace.current_dir),
+      (.worktree.branch // .workspace.git_worktree),
+      .pr.number,
+      .context_window.used_percentage,
+      .cost.total_cost_usd,
+      .vim.mode
+    ] | map(if . == null then "" else tostring end) | join("\u001f")' 2>/dev/null)
+fi
+IFS=$'\x1f' read -r MODEL EFFORT THINKING CWD WT_BRANCH PR_NUM CTX COST VIM <<<"$FIELDS"
 
 # ---------------------------------------------------------------------------
 # 3. Git — branch, ahead/behind and dirty from one porcelain v2 status,
@@ -161,7 +163,7 @@ PLAIN_INK=$INK          # text on the directory and cost capsules
 C_MODEL="203;166;247" C_DIR="137;180;250" C_GIT="166;227;161" C_COST="250;179;135" C_VIM="180;190;254"
 C_OK="166;227;161" C_WARN="249;226;175" C_BAD="243;139;168"
 
-# The palette the plugin left (section 2), its nine colours being: text on a
+# The palette the plugin left (section 1), its nine colours being: text on a
 # capsule, secondary text, accent, plain capsule, text on a plain capsule,
 # success, warning, danger, info. A line that reads any other way
 # (`nightpub-ui/1 off end` among them) keeps the colours above.

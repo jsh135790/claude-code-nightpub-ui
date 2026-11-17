@@ -38,7 +38,7 @@ import { DEFAULT_LOOK, PALETTE_CHOICES, SCENE_CHOICES, isSameLook, sceneIn, toLo
 import type { LookChoice, PaletteChoice, SceneChoice } from './look'
 import { PALETTES, desktopColors } from './palettes'
 import type { Palette } from './palettes'
-import { CAPSULES, tellStatusline } from './statusline'
+import { CAPSULES, statuslineCommand, tellStatusline } from './statusline'
 import type { Capsule } from './statusline'
 import { wave } from './spinner'
 
@@ -842,6 +842,11 @@ const CAPSULE_FLAGS: Record<Capsule, Flag> = {
   cost: 'statusCost',
   vim: 'statusVim',
 }
+
+// Whose status line a terminal draws, as the last merge of the settings had
+// it: the plugin's own script, or the `statusLine` the settings name. Unknown
+// until the engine has merged them once.
+let statusLineOwner: 'plugin' | 'settings' | undefined
 
 /** The capsules the terminal's settings leave on the status line: none, with the line itself off. */
 const shownCapsules = (s: PanelSettings): Capsule[] => (s.statusLine ? CAPSULES.filter(c => s[CAPSULE_FLAGS[c]]) : [])
@@ -1897,8 +1902,13 @@ const promptNotes = (surface: string): string[] => {
   const notes = [`These apply to ${surfaceName(surface)} only.`, 'The band is the row above the prompt while Claude works.']
   if (surface === 'terminal') {
     notes.push(
-      'The status line is the script in extras/statusline: the README says how to set it up. A change shows when the line next redraws.',
+      "The status line is the plugin's own script, run where your settings name no statusLine. It needs bash and jq, and a change shows when the line next redraws.",
     )
+    if (statusLineOwner === 'settings') {
+      notes.push(
+        "Your settings name a statusLine, so that one is drawn: these switches reach it only if it runs this plugin's script.",
+      )
+    }
   }
   return notes
 }
@@ -2002,6 +2012,22 @@ const settingsPage = (
 // ── hooks ─────────────────────────────────────────────────────────────────
 
 export const register: Register = on => {
+  // A terminal's status line, where the settings name none: the script the
+  // plugin ships. The answer is made of the merged settings alone, as the
+  // engine asks of this event, so a `statusLine` anyone set stays theirs and
+  // the switches on the Prompt page reach the script through its file instead.
+  on('settings.read', async ($, e, next) => {
+    const got = await next(e)
+    // one source as it loads is that source's own, and a read refused stays refused
+    if (e.source !== undefined || got.value === undefined) return got
+    if (got.value.statusLine !== undefined) {
+      statusLineOwner = 'settings'
+      return got
+    }
+    statusLineOwner = 'plugin'
+    return { value: { ...got.value, statusLine: { type: 'command', command: statuslineCommand($.plugin.root) } } }
+  })
+
   on('session.start', async ($, e, next) => {
     try {
       await $.command.register({ name: 'panel', description: 'Toggle the usage panel', immediate: true })

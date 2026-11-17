@@ -52,6 +52,7 @@ Claude 工作时，输入框上方还会多出一行横幅：标明当前阶段�
 - Claude Code 2.1.325 或更新版本，终端和 Claude Desktop 都能用
 - 终端里建议使用 [Nerd Font](https://www.nerdfonts.com/) 字体显示图标（开发环境为 Windows Terminal + MartianMono Nerd Font）。没有的话在设置的 Look 页把 Icons 改成 `unicode`，面板会改用普通 Unicode 符号
 - Claude Desktop 不需要任何设置，图标和胶囊会自动画成矢量图形
+- 终端里的 [statusline](#statusline) 需要 `bash` 4 以上和 `jq`。没有的话插件不画 statusline，其他功能不受影响
 
 ## 安装
 
@@ -136,7 +137,7 @@ Claude 工作时，输入框上方还会多出一行横幅：标明当前阶段�
 | · vim mode（vim 模式） | on、off | on |
 
 - **Activity band**：和 Look 页以外的其他设置一样，终端和 Claude Desktop 各存一份
-- **Status line**：指 [`extras/statusline` 里的脚本](#可选同风格-statusline)，要先装好才有效。每个胶囊一个开关，总开关关掉时脚本什么都不画。改动在 statusline 下一次刷新时生效
+- **Status line**：指插件自带的 [statusline](#statusline)。每个胶囊一个开关，总开关关掉时什么都不画。改动在 statusline 下一次刷新时生效。如果你的设置里自己写了 `statusLine`，显示的是你那个，这些开关只有在它跑的是本插件的脚本时才管得到
 
 ### Alerts
 
@@ -148,20 +149,17 @@ Claude 工作时，输入框上方还会多出一行横幅：标明当前阶段�
 
 - **完成提示音**：macOS 用 `afplay` 播放；Windows 和 Linux 终端没有播放器，不会出声
 
-## 可选：同风格 statusline
+## statusline
 
-`extras/statusline/statusline-command.sh` 是一个同样胶囊风格的状态栏，显示模型和 effort、目录、Git 分支、上下文百分比、花费和 vim 模式。依赖 `bash` 4 以上和 `jq`，`git` 可选，支持 `NO_COLOR`。
+在终端里，插件会画一条同样胶囊风格的状态栏，显示模型和 effort、目录、Git 分支、上下文百分比、花费和 vim 模式。它就是 `extras/statusline/statusline-command.sh` 这个脚本，依赖 `bash` 4 以上和 `jq`，`git` 可选，支持 `NO_COLOR`。
 
-把它复制到 `~/.claude/statusline-command.sh`，再在 `~/.claude/settings.json` 里加上：
+不需要任何配置。只要你的设置里没有 `statusLine`，插件就把自带的脚本报给 Claude Code 去运行。这个过程不写 `settings.json`，所以会重写这个文件的工具冲不掉它，插件更新时脚本也跟着更新。
 
-```json
-"statusLine": {
-  "type": "command",
-  "command": "bash \"$HOME/.claude/statusline-command.sh\""
-}
-```
+你自己在任何一个设置文件里写的 `statusLine` 插件都不碰，显示的就是你那个。把这一项删掉，插件的状态栏就回来了，最迟下个会话生效。
 
-它会跟着配色走，并且只画 Prompt 页里打开的胶囊。插件把这两样写成文本，放在 Claude 配置目录（`~/.claude`，或 `CLAUDE_CONFIG_DIR`）下的 `nightpub-ui/palette` 里：一行是配色的颜色，有胶囊被关掉时再加一行，列出要画的胶囊。会话启动时、配色或开关变化时更新。脚本只把这两行当文本读，不会执行，而且每一行都要确认里面只有它要的内容才采用；否则就用 Catppuccin Mocha 画出全部胶囊，没装插件时也是这样。用 NightPub 配色时胶囊的色数更少：模型用强调色，目录和花费是素色胶囊。
+如果你给旧版本手动装过这个脚本（`~/.claude` 里放了一份，`settings.json` 里写了 `statusLine`），显示的仍然是你那一份。想改用插件自带的，把这一项和那份脚本都删掉即可。想继续用自己那份，就用新脚本覆盖它，胶囊开关要新脚本才认。
+
+脚本会跟着配色走，并且只画 Prompt 页里打开的胶囊。插件把这两样写成文本，放在 Claude 配置目录（`~/.claude`，或 `CLAUDE_CONFIG_DIR`）下的 `nightpub-ui/palette` 里：一行是配色的颜色，有胶囊被关掉时再加一行，列出要画的胶囊。会话启动时、配色或开关变化时更新。脚本只把这两行当文本读，不会执行，而且每一行都要确认里面只有它要的内容才采用；否则就用 Catppuccin Mocha 画出全部胶囊，没装插件时也是这样。用 NightPub 配色时胶囊的色数更少：模型用强调色，目录和花费是素色胶囊。
 
 ## 从 capsule-panel 升级
 
@@ -170,7 +168,7 @@ Claude 工作时，输入框上方还会多出一行横幅：标明当前阶段�
 - 先卸载 `capsule-panel`，再按上面的办法安装 `nightpub-ui`。两个都装会出现两块面板
 - 设置从新的默认值开始，显示的内容比 0.4.1 少。0.4.1 显示过的东西都还在，在 Panel 页打开对应开关即可
 - 花费记录重新累计。想保留的话，在没有会话运行的时候，把旧插件存储文件里的 `spend/…` 条目抄到新插件的存储文件里：文件在 `~/.claude/plugins/store/`，每个插件一个 JSON 文件，以插件名开头
-- 用了 statusline 的话，用新脚本覆盖旧的
+- 手动装过 statusline 的话，把 `settings.json` 里的 `statusLine` 删掉，插件就会用自带的那份。详见 [statusline](#statusline)
 
 ## 开发
 

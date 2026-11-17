@@ -1,6 +1,8 @@
 import type { On, RenderPropsOf, RenderSurface, ThemeSetArgs, TurnUsage, UiPane } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
-import type { Engine } from 'claude-code/testing'
+import type { Engine, Plugin } from 'claude-code/testing'
+
+import { statuslineCommand } from '../hooks/statusline'
 
 const PANE_PROPS: RenderPropsOf['Pane'] = {
   title: 'Usage',
@@ -71,6 +73,8 @@ type EngineOptions = {
   env?: Record<string, string>
   /** The files there are at the start, by path. */
   files?: Record<string, string>
+  /** What the settings files hold, merged over every source; nothing when not given. */
+  settings?: Record<string, unknown>
   surfaces?: RenderSurface[]
   /** The auto-compact threshold the context breakdown reports. */
   threshold?: number
@@ -130,6 +134,8 @@ const engine = (on: On, panes: UiPane[] = [], opts: EngineOptions = {}) => {
   on('session.version', () => ({ value: { version: '2.1.317', base: '2.1.317' } }))
   on('agent.list', () => ({ value: [] }))
   on('env.get', ($, e) => ({ value: env[e.name] }))
+  // the engine's own merge of the settings files; one source alone holds nothing here
+  on('settings.read', ($, e) => ({ value: e.source === undefined ? (opts.settings ?? {}) : {} }))
   // the files there are, and each path the plugin wrote, in order
   const files: Record<string, string> = { ...opts.files }
   const writes: string[] = []
@@ -1636,6 +1642,83 @@ test('where no configuration directory is known, the palette goes nowhere', asyn
   expect(writes).toEqual([])
 })
 
+// The script's place in the plugin's folder, whatever folder the test host loads it from.
+const OWN_SCRIPT = /^bash ["'][^\\]+\/extras\/statusline\/statusline-command\.sh["']$/
+
+// A plugin beside the one under test, reading the settings as any reader of
+// them does: the merge, and one source alone. It says what it read in a toast.
+const SETTINGS_READER: Plugin = {
+  name: 'settings-reader',
+  register(on) {
+    on('session.start', async ($, e, next) => {
+      const started = await next(e)
+      const merged = await $.settings.read()
+      const user = await $.settings.read({ source: 'user' })
+      $.ui.toast(`settings ${JSON.stringify({ merged, user })}`)
+      return started
+    })
+  },
+}
+
+type SettingsRead = { merged: Record<string, unknown>; user: Record<string, unknown> }
+const settingsRead = (toasts: string[]): SettingsRead => {
+  const said = toasts.find(text => text.startsWith('settings '))
+  if (said === undefined) throw new Error('the settings were not read')
+  return JSON.parse(said.slice('settings '.length)) as SettingsRead
+}
+
+test("where the settings name no status line, a terminal runs the plugin's own script", { plugins: [SETTINGS_READER] }, async ($, on) => {
+  const { toasts } = engine(on, [], { fresh: true, settings: { model: 'opus' } })
+  const clock = mock.clock(on, { now: 1_000_000 })
+  await $.session.start(TERMINAL_START)
+  await clock.settle()
+
+  // the merge every reader of the settings gets: what the files hold, and the status line beside it
+  const { merged, user } = settingsRead(toasts)
+  expect(merged.model).toBe('opus')
+  const line = merged.statusLine as { type: string; command: string }
+  expect(line.type).toBe('command')
+  expect(line.command).toMatch(OWN_SCRIPT)
+  // one source as it loads is that source's own
+  expect(user.statusLine).toBeUndefined()
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await ui.press({ key: 'open-settings' })
+  await ui.press({ key: 'tab-prompt' })
+  await ui.redraw()
+  expect(await ui.find({ type: 'Text', text: /run where your settings name no statusLine/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Your settings name a statusLine/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a status line the settings name is left alone, and the Prompt page says whose is drawn', { plugins: [SETTINGS_READER] }, async ($, on) => {
+  const own = { type: 'command', command: 'bash ~/mine.sh' }
+  const { toasts } = engine(on, [], { fresh: true, settings: { statusLine: own, model: 'opus' } })
+  const clock = mock.clock(on, { now: 1_000_000 })
+  await $.session.start(TERMINAL_START)
+  await clock.settle()
+  expect(settingsRead(toasts).merged).toEqual({ statusLine: own, model: 'opus' })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await ui.press({ key: 'open-settings' })
+  await ui.press({ key: 'tab-prompt' })
+  await ui.redraw()
+  expect(await ui.find({ type: 'Text', text: /Your settings name a statusLine, so that one is drawn/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('the command names the script by a path bash reads as one word', () => {
+  const script = 'extras/statusline/statusline-command.sh'
+  // Windows spells its folders with backslashes; bash reads forward ones there too
+  expect(statuslineCommand('C:\\Users\\me\\.claude\\skills\\nightpub-ui')).toBe(
+    `bash "C:/Users/me/.claude/skills/nightpub-ui/${script}"`,
+  )
+  expect(statuslineCommand('/home/a b/plugins/nightpub-ui/')).toBe(`bash "/home/a b/plugins/nightpub-ui/${script}"`)
+  // anything a pair of double quotes would read into goes between single ones
+  expect(statuslineCommand("/home/o'neil/$HOME/nightpub-ui")).toBe(`bash '/home/o'\\''neil/$HOME/nightpub-ui/${script}'`)
+  expect(statuslineCommand('/home/张三/nightpub-ui')).toBe(`bash '/home/张三/nightpub-ui/${script}'`)
+})
+
 // ── the Prompt page ───────────────────────────────────────────────────────
 
 const SHOW = (...capsules: string[]) => `${['nightpub-ui/1', 'show', ...capsules, 'end'].join(' ')}\n`
@@ -1655,7 +1738,7 @@ test("the Prompt page holds the band's switch, and in a terminal the status line
   for (const id of ['statusLine', 'statusModel', 'statusDir', 'statusGit', 'statusContext', 'statusCost', 'statusVim']) {
     expect((await terminal.find({ key: `set-${id}` }))?.props.label).toBe('on')
   }
-  expect(await terminal.find({ type: 'Text', text: /the script in extras\/statusline/ })).toBeDefined()
+  expect(await terminal.find({ type: 'Text', text: /the plugin's own script/ })).toBeDefined()
   await terminal.unmount()
 
   // Claude Desktop has no status line: the band's switch alone
@@ -1664,7 +1747,7 @@ test("the Prompt page holds the band's switch, and in a terminal the status line
   expect((await desktop.find({ key: 'set-band' }))?.props.label).toBe('on')
   expect(await desktop.find({ key: 'set-statusLine' })).toBeUndefined()
   expect(await desktop.find({ key: 'set-statusModel' })).toBeUndefined()
-  expect(await desktop.find({ type: 'Text', text: /extras\/statusline/ })).toBeUndefined()
+  expect(await desktop.find({ type: 'Text', text: /own script/ })).toBeUndefined()
   await desktop.unmount()
 })
 
