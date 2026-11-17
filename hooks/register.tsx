@@ -38,7 +38,8 @@ import { DEFAULT_LOOK, PALETTE_CHOICES, SCENE_CHOICES, isSameLook, sceneIn, toLo
 import type { LookChoice, PaletteChoice, SceneChoice } from './look'
 import { PALETTES, desktopColors } from './palettes'
 import type { Palette } from './palettes'
-import { tellStatusline } from './statusline'
+import { CAPSULES, tellStatusline } from './statusline'
+import type { Capsule } from './statusline'
 import { wave } from './spinner'
 
 const PANE_ID = 'nightpub-ui'
@@ -158,6 +159,13 @@ const TERMINAL_DEFAULTS: PanelSettings = {
   versions: false,
   icons: 'nerd',
   spinnerWave: true,
+  statusLine: true,
+  statusModel: true,
+  statusDir: true,
+  statusGit: true,
+  statusContext: true,
+  statusCost: true,
+  statusVim: true,
 }
 
 // Claude Desktop notifies and chimes on its own
@@ -825,6 +833,34 @@ const clearLook = async ($: EngineInterface): Promise<void> => {
   }
 }
 
+// The status line's capsules, each by the terminal's setting that shows it.
+const CAPSULE_FLAGS: Record<Capsule, Flag> = {
+  model: 'statusModel',
+  dir: 'statusDir',
+  git: 'statusGit',
+  ctx: 'statusContext',
+  cost: 'statusCost',
+  vim: 'statusVim',
+}
+
+/** The capsules the terminal's settings leave on the status line: none, with the line itself off. */
+const shownCapsules = (s: PanelSettings): Capsule[] => (s.statusLine ? CAPSULES.filter(c => s[CAPSULE_FLAGS[c]]) : [])
+
+/**
+ * Leaves the status line script the palette, and the capsules the terminal's
+ * settings show as the store has them now: another session may have changed
+ * them since this one read them.
+ */
+const tellScript = async ($: EngineInterface, palette: PaletteChoice): Promise<void> => {
+  let stored: unknown
+  try {
+    stored = await $.store.get(settingsKey('terminal'))
+  } catch {
+    stored = undefined
+  }
+  await tellStatusline($, palette, shownCapsules(normalizeSettings(stored, 'terminal')))
+}
+
 /** Changes the look for every surface: in the session, on screen and in the store. */
 const changeLook = async ($: EngineInterface, patch: Partial<LookChoice>): Promise<void> => {
   const before = await lookNow($)
@@ -833,7 +869,7 @@ const changeLook = async ($: EngineInterface, patch: Partial<LookChoice>): Promi
   await update($, lookAtom, () => look)
   if (look.palette === 'off') await clearLook($)
   else await wearLook($, look)
-  if (look.palette !== before.palette) await tellStatusline($, look.palette)
+  if (look.palette !== before.palette) await tellScript($, look.palette)
   try {
     await $.store.set(LOOK_KEY, look)
   } catch {
@@ -855,7 +891,7 @@ const followLook = async ($: EngineInterface): Promise<void> => {
   await update($, lookAtom, () => stored)
   if (stored.palette !== 'off') await wearLook($, stored)
   else if (hasTheme) await clearLook($)
-  if (stored.palette !== before.palette) await tellStatusline($, stored.palette)
+  if (stored.palette !== before.palette) await tellScript($, stored.palette)
 }
 
 /** The terminal theme that goes with a palette, as `/theme` lists it. */
@@ -892,6 +928,11 @@ const changeSettings = async ($: EngineInterface, surface: string, patch: Partia
     await $.store.set(settingsKey(key), { ...kept, ...patch })
   } catch {
     // kept for this session
+  }
+  // the status line is the terminal's: its script is told what to draw now
+  if (key === 'terminal' && Object.keys(patch).some(name => name.startsWith('status'))) {
+    const now = settingsFor(await read($, settingsAtom), 'terminal')
+    await tellStatusline($, (await lookNow($)).palette, shownCapsules(now))
   }
 }
 
@@ -1832,9 +1873,38 @@ const panelRows = (s: PanelSettings, cache: CacheClock): SettingRow[] => [
   flagRow(s, 'versions', 'Versions'),
 ]
 
-/** The Alerts page: what happens outside the pane. */
+/**
+ * The Prompt page: what is drawn around the prompt box. The band above it
+ * while Claude works and, in a terminal, the status line below it.
+ */
+const promptRows = (surface: string, s: PanelSettings): SettingRow[] => {
+  const rows = [flagRow(s, 'band', 'Activity band')]
+  if (surface !== 'terminal') return rows
+  rows.push(
+    flagRow(s, 'statusLine', 'Status line'),
+    flagRow(s, 'statusModel', '  model & effort', s.statusLine),
+    flagRow(s, 'statusDir', '  directory', s.statusLine),
+    flagRow(s, 'statusGit', '  git', s.statusLine),
+    flagRow(s, 'statusContext', '  context', s.statusLine),
+    flagRow(s, 'statusCost', '  cost', s.statusLine),
+    flagRow(s, 'statusVim', '  vim mode', s.statusLine),
+  )
+  return rows
+}
+
+/** What the Prompt page says under its rows. */
+const promptNotes = (surface: string): string[] => {
+  const notes = [`These apply to ${surfaceName(surface)} only.`, 'The band is the row above the prompt while Claude works.']
+  if (surface === 'terminal') {
+    notes.push(
+      'The status line is the script in extras/statusline: the README says how to set it up. A change shows when the line next redraws.',
+    )
+  }
+  return notes
+}
+
+/** The Alerts page: what says a turn is done. */
 const alertRows = (s: PanelSettings): SettingRow[] => [
-  flagRow(s, 'band', 'Activity band'),
   flagRow(s, 'sound', 'Completion sound'),
   flagRow(s, 'notify', 'Long-turn notification'),
   {
@@ -1849,13 +1919,14 @@ const alertRows = (s: PanelSettings): SettingRow[] => [
 const SETTINGS_PAGES: readonly { id: SettingsPage; label: string }[] = [
   { id: 'look', label: 'Look' },
   { id: 'panel', label: 'Panel' },
+  { id: 'prompt', label: 'Prompt' },
   { id: 'alerts', label: 'Alerts' },
 ]
 
 const surfaceName = (surface: string): string => (surface === 'terminal' ? 'the terminal' : 'Claude Desktop')
 
 /**
- * The settings page that takes the pane's place while it is open: three pages
+ * The settings page that takes the pane's place while it is open: four pages
  * of this surface's settings, one shown at a time.
  */
 const settingsPage = (
@@ -1869,8 +1940,20 @@ const settingsPage = (
   chosen: LookChoice,
 ) => {
   const C = look.c
-  const rows = page === 'look' ? lookRows(surface, s, chosen) : page === 'panel' ? panelRows(s, cache) : alertRows(s)
-  const notes = page === 'look' ? lookNotes(surface, chosen) : [`These apply to ${surfaceName(surface)} only.`]
+  const rows =
+    page === 'look'
+      ? lookRows(surface, s, chosen)
+      : page === 'panel'
+        ? panelRows(s, cache)
+        : page === 'prompt'
+          ? promptRows(surface, s)
+          : alertRows(s)
+  const notes =
+    page === 'look'
+      ? lookNotes(surface, chosen)
+      : page === 'prompt'
+        ? promptNotes(surface)
+        : [`These apply to ${surfaceName(surface)} only.`]
   return (
     <ui.Box flexDirection="column" paddingX={1}>
       <ui.Box flexDirection="row" justifyContent="space-between" alignItems="center">
@@ -1931,7 +2014,7 @@ export const register: Register = on => {
     try {
       const chosen = await loadLook($)
       await wearLook($, chosen)
-      await tellStatusline($, chosen.palette)
+      await tellScript($, chosen.palette)
       if (chosen.palette !== 'off' && e.surface === 'terminal' && e.isInteractive && (await $.store.get(HINT_KEY)) !== true) {
         $.ui.toast(`A terminal takes its colours from /theme: pick "${terminalTheme(chosen.palette)}" there.`, {
           timeoutMs: 15_000,

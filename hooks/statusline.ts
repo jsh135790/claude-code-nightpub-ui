@@ -5,16 +5,21 @@ import { PALETTES } from './palettes'
 import type { Palette } from './palettes'
 
 // The status line is a shell script the terminal runs on its own: it cannot
-// read the store. So the palette is left where one `read` finds it, in
-// `<config>/nightpub-ui/palette`, as one line:
+// read the store. So what it needs is left where two `read`s find it, in
+// `<config>/nightpub-ui/palette`, a line each:
 //
-//   nightpub-ui/1 <palette id> <nine R;G;B colours> end
-//   nightpub-ui/1 off end
+//   nightpub-ui/1 <palette id> <nine R;G;B colours> end      (or: nightpub-ui/1 off end)
+//   nightpub-ui/1 show <the capsules to draw> end            (only where some are hidden)
 //
-// The script takes the colours only from a line that reads exactly so, and
-// keeps its own for any other line or no file.
+// The script takes the colours, and the capsules, only from a line that reads
+// exactly so: any other line, or none, and it draws every capsule in its own
+// colours.
 const MAGIC = 'nightpub-ui/1'
 const FILE = 'nightpub-ui/palette'
+
+/** The status line's capsules by the names the script knows them by, in the order it draws them. */
+export const CAPSULES = ['model', 'dir', 'git', 'ctx', 'cost', 'vim'] as const
+export type Capsule = (typeof CAPSULES)[number]
 
 /**
  * The nine colours, in the order the script reads them: the text on a
@@ -36,9 +41,16 @@ const inks = (p: Palette): string[] => [
 /** `#rrggbb` as the `R;G;B` an SGR colour takes. */
 const triplet = (hex: string): string => [1, 3, 5].map(at => Number.parseInt(hex.slice(at, at + 2), 16)).join(';')
 
-/** The file's whole content for a palette. */
+/** The file's first line: the palette. */
 export const paletteLine = (choice: PaletteChoice): string =>
   choice === 'off' ? `${MAGIC} off end\n` : `${MAGIC} ${choice} ${inks(PALETTES[choice]).map(triplet).join(' ')} end\n`
+
+/**
+ * The file's whole content: the palette, then the capsules to draw. With
+ * every capsule shown there is no second line, which is what 0.5.0 wrote.
+ */
+export const statuslineText = (choice: PaletteChoice, shown: readonly Capsule[]): string =>
+  paletteLine(choice) + (shown.length === CAPSULES.length ? '' : `${[MAGIC, 'show', ...shown, 'end'].join(' ')}\n`)
 
 /** Where the file is: under the configuration directory, the one the status line script looks in. */
 async function paletteFile($: EngineInterface): Promise<string | undefined> {
@@ -51,18 +63,20 @@ async function paletteFile($: EngineInterface): Promise<string | undefined> {
 }
 
 /**
- * Leaves the palette for the status line script. Writes only what differs
- * from the file, and leaves no file to say `off` where none was.
+ * Leaves the status line script what it draws with. Writes only what differs
+ * from the file, and leaves no file where none was and there is nothing to
+ * say: the palette off, every capsule shown.
  */
-export async function tellStatusline($: EngineInterface, choice: PaletteChoice): Promise<void> {
+export async function tellStatusline($: EngineInterface, choice: PaletteChoice, shown: readonly Capsule[]): Promise<void> {
   try {
     const path = await paletteFile($)
     if (path === undefined) return
-    const line = paletteLine(choice)
+    const text = statuslineText(choice, shown)
     const current = await $.fs.read(path).catch(() => undefined)
-    if (current === line || (current === undefined && choice === 'off')) return
-    await $.fs.write(path, line)
+    const isUnsaid = current === undefined && choice === 'off' && shown.length === CAPSULES.length
+    if (current === text || isUnsaid) return
+    await $.fs.write(path, text)
   } catch {
-    // the status line keeps its own colours
+    // the status line keeps its own colours and capsules
   }
 }

@@ -43,7 +43,7 @@ A side pane, one page. Each section hides itself while it has nothing to say, an
 
 While Claude works, a new activity row lights up and fades within a second, and any figure at 80% or more (context, a rate limit) breathes red. Idle, the pane holds still.
 
-Plus a one-line band above the prompt while Claude is working: a capsule naming the phase or the tool, what it is doing and for how long, then tok/s, running subagents and the turn's time. It takes no space when idle.
+Plus a one-line band above the prompt while Claude is working: a capsule naming the phase or the tool, what it is doing and for how long, then tok/s, running subagents and the turn's time. It takes no space when idle. A terminal's own spinner line says some of the same, so the band has a switch on the Prompt page.
 
 When a turn completes, a short tone plays where the platform has a player. When a turn that ran a minute or more completes, a notification says so: on Windows, a toast in the corner of the screen; elsewhere, Claude Code's own notification channel. Both are on in the terminal and off in Claude Desktop, which chimes and notifies by itself.
 
@@ -74,7 +74,7 @@ In Claude Desktop: click + next to the prompt box, then Plugins, add the marketp
 
 ## Settings
 
-The settings page has three pages, **Look**, **Panel** and **Alerts**, and lists every option with a button that steps through its values. A detail is indented under its section and waits dimmed while the section is off.
+The settings page has four pages, **Look**, **Panel**, **Prompt** and **Alerts**, and lists every option with a button that steps through its values. A detail is indented under its section and waits dimmed while the section is off.
 
 The palette and the background are shared by every surface. Everything else is kept once for the terminal and once for Claude Desktop: a change applies to the surface you make it on. All of it is in the plugin's own store, not in `settings.json`, so a tool that rewrites `settings.json` (a provider switcher, say) leaves it alone.
 
@@ -120,11 +120,28 @@ The palette and the background are shared by every surface. Everything else is k
 - **compact forecast**: the turns-left line and the **compact now** button
 - **TTL**: how long the prompt cache lasts. `auto` follows Claude Code's own rule: an hour on a Claude subscription, 5 minutes when an API key or token is set in the environment, or whatever `CLAUDE_CODE_PROMPT_CACHE_TTL` or the `promptCacheTtl` setting says
 
+### Prompt
+
+What is drawn around the prompt box: the band above it and, in a terminal, the status line below it.
+
+| Setting | Values | Default |
+| --- | --- | --- |
+| Activity band | on, off | on |
+| Status line (terminal only) | on, off | on |
+| · model & effort | on, off | on |
+| · directory | on, off | on |
+| · git | on, off | on |
+| · context | on, off | on |
+| · cost | on, off | on |
+| · vim mode | on, off | on |
+
+- **Activity band**: kept once for the terminal and once for Claude Desktop, like every setting outside the Look page
+- **Status line**: the [script in `extras/statusline`](#optional-matching-status-line), which has to be set up first. Each capsule has a switch, and with the line itself off the script draws nothing. A change shows the next time the line redraws
+
 ### Alerts
 
 | Setting | Values | Terminal | Claude Desktop |
 | --- | --- | --- | --- |
-| Activity band | on, off | on | on |
 | Completion sound | on, off | on | off |
 | Long-turn notification | on, off | on | off |
 | · after | 30s, 60s, 120s, 300s | 60s | 60s |
@@ -144,7 +161,7 @@ Copy it to `~/.claude/statusline-command.sh` and add this to `~/.claude/settings
 }
 ```
 
-It follows the palette. The plugin keeps the palette's colours as one line of text in `nightpub-ui/palette` under the Claude configuration directory (`~/.claude`, or `CLAUDE_CONFIG_DIR`), written when a session starts and when the palette changes. The script reads that line, checks that it is nothing but the colours it expects, and otherwise draws in Catppuccin Mocha, as it does with the palette `off` or without the plugin. In a NightPub palette the capsules use fewer hues: the accent for the model, plain capsules for the directory and the cost.
+It follows the palette, and draws the capsules the Prompt page leaves on. The plugin keeps both as text in `nightpub-ui/palette` under the Claude configuration directory (`~/.claude`, or `CLAUDE_CONFIG_DIR`): one line for the palette's colours and, where a capsule is hidden, a second naming the capsules to draw. It writes the file when a session starts and when either changes. The script reads the two lines as text, never runs them, and takes each only if it holds nothing but what it expects. Otherwise it draws every capsule in Catppuccin Mocha, as it does without the plugin. In a NightPub palette the capsules use fewer hues: the accent for the model, plain capsules for the directory and the cost.
 
 ## Upgrading from capsule-panel
 

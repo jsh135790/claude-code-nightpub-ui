@@ -76,6 +76,15 @@ export type PanelSettings = {
   icons: 'nerd' | 'unicode'
   /** The terminal's spinner wave, while a look is on. */
   spinnerWave: boolean
+  /** The terminal's status line, as the script in extras/statusline draws it: off, it draws nothing. */
+  statusLine: boolean
+  /** The status line's capsules, one switch each. */
+  statusModel: boolean
+  statusDir: boolean
+  statusGit: boolean
+  statusContext: boolean
+  statusCost: boolean
+  statusVim: boolean
 }
 
 /**
@@ -91,7 +100,7 @@ export type LookChoice = {
 export type PaneView = 'dash' | 'settings'
 
 /** The settings page's own pages. */
-export type SettingsPage = 'look' | 'panel' | 'alerts'
+export type SettingsPage = 'look' | 'panel' | 'prompt' | 'alerts'
 
 export type ModelInfo = { model?: string; effort?: string }
 

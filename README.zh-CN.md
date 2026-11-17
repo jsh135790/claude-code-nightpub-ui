@@ -43,7 +43,7 @@
 
 Claude 工作时，新出现的活动条目会先亮一下，一秒内褪回原色；达到 80% 的数字（上下文、限额）会红色呼吸闪动。空闲时面板保持静止。
 
-Claude 工作时，输入框上方还会多出一行横幅：标明当前阶段或工具的胶囊、正在做什么和用了多久，右边是 tok/s、运行中的子代理和本轮用时。空闲时这一行不占位置。
+Claude 工作时，输入框上方还会多出一行横幅：标明当前阶段或工具的胶囊、正在做什么和用了多久，右边是 tok/s、运行中的子代理和本轮用时。空闲时这一行不占位置。终端自己的转圈那一行也会显示一部分同样的信息，所以横幅在设置的 Prompt 页有开关。
 
 每轮对话结束时，在有播放器的平台上会响一声短提示音。一轮跑了一分钟以上时还会发一条通知：Windows 上是屏幕右下角的系统弹窗，其他平台走 Claude Code 自己的通知通道。这两项在终端里默认打开，在 Claude Desktop 里默认关闭，因为 Desktop 自己会提示。
 
@@ -74,7 +74,7 @@ Claude 工作时，输入框上方还会多出一行横幅：标明当前阶段�
 
 ## 设置
 
-设置页分 **Look**、**Panel**、**Alerts** 三页，列出所有选项，每项旁边的按钮点一下切换到下一个取值。明细缩进排在所属区块下面，区块关掉时明细变灰。
+设置页分 **Look**、**Panel**、**Prompt**、**Alerts** 四页，列出所有选项，每项旁边的按钮点一下切换到下一个取值。明细缩进排在所属区块下面，区块关掉时明细变灰。
 
 配色和背景所有端共用一份。其余设置终端和 Claude Desktop 各存一份，在哪一端改就只影响哪一端。这些都存在插件自己的存储里，不在 `settings.json`，所以会重写 `settings.json` 的工具（比如供应商切换器）不会把它们冲掉。
 
@@ -120,11 +120,28 @@ Claude 工作时，输入框上方还会多出一行横幅：标明当前阶段�
 - **compact forecast**：还剩几轮的那一行，连同 **compact now** 按钮
 - **TTL**：提示缓存能保留多久。`auto` 按 Claude Code 自己的规则判断：Claude 订阅账号是 1 小时，环境变量里设了 API key 或 token 时是 5 分钟，设了 `CLAUDE_CODE_PROMPT_CACHE_TTL` 或 `promptCacheTtl` 设置项时以它为准
 
+### Prompt
+
+输入框周围画的东西：上方的横幅，以及终端里下方的 statusline。
+
+| 设置 | 取值 | 默认 |
+| --- | --- | --- |
+| Activity band（横幅） | on、off | on |
+| Status line（statusline，仅终端） | on、off | on |
+| · model & effort（模型和 effort） | on、off | on |
+| · directory（目录） | on、off | on |
+| · git | on、off | on |
+| · context（上下文） | on、off | on |
+| · cost（花费） | on、off | on |
+| · vim mode（vim 模式） | on、off | on |
+
+- **Activity band**：和 Look 页以外的其他设置一样，终端和 Claude Desktop 各存一份
+- **Status line**：指 [`extras/statusline` 里的脚本](#可选同风格-statusline)，要先装好才有效。每个胶囊一个开关，总开关关掉时脚本什么都不画。改动在 statusline 下一次刷新时生效
+
 ### Alerts
 
 | 设置 | 取值 | 终端 | Claude Desktop |
 | --- | --- | --- | --- |
-| Activity band（横幅） | on、off | on | on |
 | Completion sound（完成提示音） | on、off | on | off |
 | Long-turn notification（长任务通知） | on、off | on | off |
 | · after（通知门槛） | 30s、60s、120s、300s | 60s | 60s |
@@ -144,7 +161,7 @@ Claude 工作时，输入框上方还会多出一行横幅：标明当前阶段�
 }
 ```
 
-它会跟着配色走。插件把当前配色的颜色写成一行文本，放在 Claude 配置目录（`~/.claude`，或 `CLAUDE_CONFIG_DIR`）下的 `nightpub-ui/palette` 里，会话启动和换配色时更新。脚本读这一行，确认里面只有它要的那几个颜色才采用；否则用 Catppuccin Mocha，配色是 `off` 或者没装插件时也是这样。用 NightPub 配色时胶囊的色数更少：模型用强调色，目录和花费是素色胶囊。
+它会跟着配色走，并且只画 Prompt 页里打开的胶囊。插件把这两样写成文本，放在 Claude 配置目录（`~/.claude`，或 `CLAUDE_CONFIG_DIR`）下的 `nightpub-ui/palette` 里：一行是配色的颜色，有胶囊被关掉时再加一行，列出要画的胶囊。会话启动时、配色或开关变化时更新。脚本只把这两行当文本读，不会执行，而且每一行都要确认里面只有它要的内容才采用；否则就用 Catppuccin Mocha 画出全部胶囊，没装插件时也是这样。用 NightPub 配色时胶囊的色数更少：模型用强调色，目录和花费是素色胶囊。
 
 ## 从 capsule-panel 升级
 

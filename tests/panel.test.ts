@@ -737,16 +737,22 @@ test('the settings page changes one surface, and the store keeps it', async ($, 
   await pane.redraw()
   expect((await pane.find({ key: 'set-cacheTtl' }))?.props.label).toBe('auto (1h)')
   expect(await pane.find({ key: 'set-icons' })).toBeUndefined()
-  await pane.press({ key: 'tab-alerts' })
+  await pane.press({ key: 'tab-prompt' })
   await pane.redraw()
   expect(await pane.find({ type: 'Text', text: /^Activity band$/ })).toBeDefined()
   expect((await pane.find({ key: 'set-band' }))?.props.label).toBe('on')
 
   await pane.press({ key: 'set-band' })
-  await pane.press({ key: 'set-notifyAfterS' })
   await clock.settle()
   await pane.redraw()
   expect((await pane.find({ key: 'set-band' }))?.props.label).toBe('off')
+  // the band is no alert: its switch is with what surrounds the prompt
+  await pane.press({ key: 'tab-alerts' })
+  await pane.redraw()
+  expect(await pane.find({ key: 'set-band' })).toBeUndefined()
+  await pane.press({ key: 'set-notifyAfterS' })
+  await clock.settle()
+  await pane.redraw()
   expect((await pane.find({ key: 'set-notifyAfterS' }))?.props.label).toBe('120s')
   expect(store['settings.terminal']).toEqual(expect.objectContaining({ band: false, notifyAfterS: 120 }))
   expect(store['settings.desktop']).toBeUndefined()
@@ -1284,9 +1290,11 @@ test('what 0.4.1 stored reads back over the new defaults', async ($, on) => {
   // what it never knew takes the new default
   expect(await ui.find({ type: 'Text', text: /CACHE/ })).toBeUndefined()
   await ui.press({ key: 'open-settings' })
-  await ui.press({ key: 'tab-alerts' })
+  await ui.press({ key: 'tab-prompt' })
   await ui.redraw()
   expect((await ui.find({ key: 'set-band' }))?.props.label).toBe('off')
+  await ui.press({ key: 'tab-alerts' })
+  await ui.redraw()
   expect((await ui.find({ key: 'set-notifyAfterS' }))?.props.label).toBe('120s')
   await ui.press({ key: 'tab-panel' })
   await ui.redraw()
@@ -1626,4 +1634,97 @@ test('where no configuration directory is known, the palette goes nowhere', asyn
   await $.session.start(TERMINAL_START)
   await clock.settle()
   expect(writes).toEqual([])
+})
+
+// ── the Prompt page ───────────────────────────────────────────────────────
+
+const SHOW = (...capsules: string[]) => `${['nightpub-ui/1', 'show', ...capsules, 'end'].join(' ')}\n`
+
+test("the Prompt page holds the band's switch, and in a terminal the status line's", async ($, on) => {
+  engine(on, [], { fresh: true, surfaces: ['desktop'] })
+  const clock = mock.clock(on, { now: 1_000_000 })
+  await $.session.start(DESKTOP_START)
+  await clock.settle()
+
+  const terminal = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await terminal.press({ key: 'open-settings' })
+  await terminal.press({ key: 'tab-prompt' })
+  await terminal.redraw()
+  expect((await terminal.find({ key: 'set-band' }))?.props.label).toBe('on')
+  // the line's own switch, then a switch a capsule
+  for (const id of ['statusLine', 'statusModel', 'statusDir', 'statusGit', 'statusContext', 'statusCost', 'statusVim']) {
+    expect((await terminal.find({ key: `set-${id}` }))?.props.label).toBe('on')
+  }
+  expect(await terminal.find({ type: 'Text', text: /the script in extras\/statusline/ })).toBeDefined()
+  await terminal.unmount()
+
+  // Claude Desktop has no status line: the band's switch alone
+  const desktop = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await desktop.redraw()
+  expect((await desktop.find({ key: 'set-band' }))?.props.label).toBe('on')
+  expect(await desktop.find({ key: 'set-statusLine' })).toBeUndefined()
+  expect(await desktop.find({ key: 'set-statusModel' })).toBeUndefined()
+  expect(await desktop.find({ type: 'Text', text: /extras\/statusline/ })).toBeUndefined()
+  await desktop.unmount()
+})
+
+test('a capsule turned off is left out of what the status line script is told to draw', async ($, on) => {
+  const { files, store } = engine(on, [], { fresh: true, env: CONFIG })
+  const clock = mock.clock(on, { now: 1_000_000 })
+  await $.session.start(TERMINAL_START)
+  await clock.settle()
+  // every capsule shown: the palette's line and no other, as 0.5.0 wrote it
+  expect(files[PALETTE_FILE]).toBe(INK_LINE)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await ui.press({ key: 'open-settings' })
+  await ui.press({ key: 'tab-prompt' })
+  await ui.redraw()
+  await ui.press({ key: 'set-statusCost' })
+  await ui.press({ key: 'set-statusVim' })
+  await clock.settle()
+  await ui.redraw()
+  expect((await ui.find({ key: 'set-statusCost' }))?.props.label).toBe('off')
+  expect(files[PALETTE_FILE]).toBe(INK_LINE + SHOW('model', 'dir', 'git', 'ctx'))
+  expect(store['settings.terminal']).toEqual({ statusCost: false, statusVim: false })
+
+  // the line itself off: nothing to draw, and its capsules wait dim
+  await ui.press({ key: 'set-statusLine' })
+  await clock.settle()
+  await ui.redraw()
+  expect(files[PALETTE_FILE]).toBe(INK_LINE + SHOW())
+  expect((await ui.find({ key: 'set-statusModel' }))?.props.dimColor).toBe(true)
+  expect((await ui.find({ key: 'set-statusModel' }))?.props.label).toBe('on')
+
+  // back on, and the two capsules back: the second line goes
+  await ui.press({ key: 'set-statusLine' })
+  await ui.press({ key: 'set-statusCost' })
+  await ui.press({ key: 'set-statusVim' })
+  await clock.settle()
+  expect(files[PALETTE_FILE]).toBe(INK_LINE)
+  await ui.unmount()
+})
+
+test('a start tells the script the capsules the terminal keeps, whatever surface it starts on and with the palette off', async ($, on) => {
+  const { files, writes } = engine(on, [], {
+    fresh: true,
+    surfaces: ['desktop'],
+    env: CONFIG,
+    store: { look: { palette: 'off', scene: 'none' }, 'settings.terminal': { statusGit: false } },
+  })
+  const clock = mock.clock(on, { now: 1_000_000 })
+  await $.session.start(DESKTOP_START)
+  await clock.settle()
+  expect(files[PALETTE_FILE]).toBe('nightpub-ui/1 off end\n' + SHOW('model', 'dir', 'ctx', 'cost', 'vim'))
+  expect(writes).toEqual([PALETTE_FILE])
+
+  // a switch of the panel's is none of the script's business
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await ui.press({ key: 'open-settings' })
+  await ui.press({ key: 'tab-panel' })
+  await ui.redraw()
+  await ui.press({ key: 'set-todo' })
+  await clock.settle()
+  expect(writes).toEqual([PALETTE_FILE])
+  await ui.unmount()
 })
