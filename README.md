@@ -12,7 +12,7 @@ This plugin was called `capsule-panel` up to 0.4.1. See [Upgrading from capsule-
 
 ## The look
 
-**Palette**: `ink` (墨与纸), `tavern` (酒馆暖光), `midnight` (午夜靛蓝), or `off`. A palette colours Claude Desktop's whole window, the panel, the band and the status line. With `off`, the plugin sets no theme and the panel is drawn in Catppuccin Mocha, as it was before 0.5.0.
+**Palette**: `ink` (Ink & Paper), `tavern` (Tavern Glow), `midnight` (Midnight Indigo), or `off`. A palette colours Claude Desktop's whole window, the panel, the band and the status line. With `off`, the plugin sets no theme and the panel is drawn in Catppuccin Mocha, as it was before 0.5.0.
 
 **Background** (Claude Desktop): what moves behind the conversation.
 
@@ -22,7 +22,7 @@ This plugin was called `capsule-panel` up to 0.4.1. See [Upgrading from capsule-
 
 Both are drawn without a script, a font or a picture, and between their events they move a step at a time, so an idle window costs next to nothing. With reduced motion on in the system settings, Claude Desktop shows them as still pictures.
 
-**In a terminal** the plugin cannot repaint Claude Code itself, so it ships the three palettes as themes: pick `NightPub · 墨与纸` (or the palette you chose) in `/theme`. The panel, the band and the status line follow the palette by themselves, and while Claude works a short wave of the background's glyphs runs before the spinner's word.
+**In a terminal** the plugin cannot repaint Claude Code itself, so it ships the three palettes as themes: pick `NightPub · Ink & Paper` (or the palette you chose) in `/theme`. The panel, the band and the status line follow the palette by themselves, and while Claude works a short wave of the background's glyphs runs before the spinner's word.
 
 The palette and the background are one choice for every surface and session. A new install starts in `ink` over the `glyph sea`.
 
@@ -88,6 +88,7 @@ The palette and the background are shared by every surface. Everything else is k
 | Spinner wave (terminal only) | on, off | on |
 
 - **Palette** `off` takes the plugin's theme off the screen at once. The background you chose is kept for when a palette comes back
+- **Background**: drawn in Claude Desktop. A terminal has nothing behind its text, so there the choice only picks the glyphs the spinner wave runs
 - **Icons**: Claude Desktop always draws vector icons
 - **Spinner wave**: runs the background's glyphs, so it needs a background chosen
 

@@ -43,7 +43,7 @@ export type Palette = {
 export const PALETTES: Record<PaletteId, Palette> = {
   ink: {
     id: 'ink',
-    label: '墨与纸',
+    label: 'Ink & Paper',
     canvas: '#121212',
     surface: '#181818',
     raised: '#202020',
@@ -68,7 +68,7 @@ export const PALETTES: Record<PaletteId, Palette> = {
   },
   tavern: {
     id: 'tavern',
-    label: '酒馆暖光',
+    label: 'Tavern Glow',
     canvas: '#13110e',
     surface: '#1a1713',
     raised: '#221e19',
@@ -93,7 +93,7 @@ export const PALETTES: Record<PaletteId, Palette> = {
   },
   midnight: {
     id: 'midnight',
-    label: '午夜靛蓝',
+    label: 'Midnight Indigo',
     canvas: '#0f1020',
     surface: '#15172b',
     raised: '#1c1e37',

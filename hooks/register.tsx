@@ -1793,6 +1793,8 @@ const lookRows = (surface: string, s: PanelSettings, chosen: LookChoice): Settin
 const lookNotes = (surface: string, chosen: LookChoice): string[] => {
   const notes = ['Palette and background are the same on every surface.']
   if (surface !== 'terminal') return notes
+  // a terminal has nothing behind its text: say so, where the row would promise a background
+  notes.push("The background is drawn in Claude Desktop. A terminal has none: here it only picks the spinner wave's glyphs.")
   notes.push('Icons and the spinner wave apply to the terminal only.')
   if (chosen.palette !== 'off') {
     notes.push(`A terminal takes its colours from /theme: pick "${terminalTheme(chosen.palette)}" there.`)

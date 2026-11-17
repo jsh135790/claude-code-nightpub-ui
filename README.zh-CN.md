@@ -12,7 +12,7 @@
 
 ## 外观
 
-**配色（Palette）**：`ink`（墨与纸）、`tavern`（酒馆暖光）、`midnight`（午夜靛蓝），或者 `off`。选了配色，Claude Desktop 整个窗口、面板、横幅和 statusline 都用这套颜色。选 `off` 时插件不设主题，面板用 Catppuccin Mocha，和 0.5.0 之前一样。
+**配色（Palette）**：`ink`（Ink & Paper，墨与纸）、`tavern`（Tavern Glow，酒馆暖光）、`midnight`（Midnight Indigo，午夜靛蓝），或者 `off`。选了配色，Claude Desktop 整个窗口、面板、横幅和 statusline 都用这套颜色。选 `off` 时插件不设主题，面板用 Catppuccin Mocha，和 0.5.0 之前一样。
 
 **背景（Background）**，只在 Claude Desktop 里画，铺在对话后面：
 
@@ -22,7 +22,7 @@
 
 两个背景都不用脚本、字体和图片，没有事件的时候只是一格一格地动，窗口闲着时几乎不占资源。系统开了“减少动态效果”时，Claude Desktop 会把它们显示成静止的画面。
 
-**在终端里**，插件没法给 Claude Code 本身换色，所以三套配色做成了主题：在 `/theme` 里选 `NightPub · 墨与纸`（或者你选的那套）。面板、横幅和 statusline 会自己跟着配色走；Claude 工作时，转圈提示词前面还有一小段背景字符组成的波纹。
+**在终端里**，插件没法给 Claude Code 本身换色，所以三套配色做成了主题：在 `/theme` 里选 `NightPub · Ink & Paper`（或者你选的那套）。面板、横幅和 statusline 会自己跟着配色走；Claude 工作时，转圈提示词前面还有一小段背景字符组成的波纹。
 
 配色和背景是所有端、所有会话共用的一份。新装的默认是 `ink` 配 `glyph sea`。
 
@@ -88,6 +88,7 @@ Claude 工作时，输入框上方还会多出一行横幅：标明当前阶段�
 | Spinner wave（转圈波纹，仅终端） | on、off | on |
 
 - **Palette** 切到 `off` 时，插件设的主题立刻撤掉。之前选的背景会记着，等配色再打开时接着用
+- **Background**：只在 Claude Desktop 里画。终端的文字后面没有可画的层，所以在终端里这一项只决定转圈波纹用哪套字符
 - **Icons**：Claude Desktop 始终画矢量图标
 - **Spinner wave**：波纹用的是背景的字符，所以要先选了背景才有
 

@@ -1388,6 +1388,8 @@ test('the Look page changes the palette and the background for every surface', a
   expect((await ui.find({ key: 'set-palette' }))?.props.label).toBe('ink')
   expect((await ui.find({ key: 'set-scene' }))?.props.label).toBe('glyph sea')
   expect(await ui.find({ type: 'Text', text: /the same on every surface/ })).toBeDefined()
+  // the desktop draws the background: nothing to explain there
+  expect(await ui.find({ type: 'Text', text: /A terminal has none/ })).toBeUndefined()
   // the desktop has no icon set and no spinner wave of its own
   expect(await ui.find({ key: 'set-icons' })).toBeUndefined()
   expect(await ui.find({ key: 'set-spinnerWave' })).toBeUndefined()
@@ -1419,7 +1421,11 @@ test('the Look page changes the palette and the background for every surface', a
   expect((await terminal.find({ key: 'set-palette' }))?.props.label).toBe('tavern')
   expect(await terminal.find({ key: 'set-icons' })).toBeDefined()
   expect(await terminal.find({ key: 'set-spinnerWave' })).toBeDefined()
-  expect(await terminal.find({ type: 'Text', text: /pick "NightPub · 酒馆暖光"/ })).toBeDefined()
+  expect(await terminal.find({ type: 'Text', text: /pick "NightPub · Tavern Glow"/ })).toBeDefined()
+  // a terminal has no background to draw: its page says what the row does there
+  expect(
+    await terminal.find({ type: 'Text', text: /drawn in Claude Desktop\. A terminal has none: here it only picks the spinner wave's glyphs/ }),
+  ).toBeDefined()
   await terminal.unmount()
 })
 
@@ -1481,7 +1487,7 @@ test('a terminal is told once where its colours come from', async ($, on) => {
   await $.session.start(TERMINAL_START)
   await clock.settle()
   expect(toasts.length).toBe(1)
-  expect(toasts[0]).toContain('NightPub · 墨与纸')
+  expect(toasts[0]).toContain('NightPub · Ink & Paper')
 })
 
 test("a terminal's spinner keeps its word behind a run of the background's glyphs", async ($, on) => {
