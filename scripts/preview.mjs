@@ -29,7 +29,7 @@ registerHooks({
 })
 
 const { GLYPHS, trace } = await import('../hooks/scenes/glyph-sea.ts')
-const { PALETTES, PALETTE_IDS } = await import('../hooks/palettes.ts')
+const { MODES, PALETTE_IDS, paletteOf } = await import('../hooks/palettes.ts')
 const { SCENES } = await import('../hooks/backdrop.ts')
 const { SCENE_IDS } = await import('../hooks/look.ts')
 const { sceneProblems } = await import('../tests/scene-rules.ts')
@@ -37,20 +37,23 @@ const { sceneProblems } = await import('../tests/scene-rules.ts')
 const out = resolve(process.argv[2] ?? 'preview')
 mkdirSync(out, { recursive: true })
 
-// Every scene in every palette, as the plugin builds them; `quick` is the
-// same scene with its event every few seconds, to watch one without waiting.
+// Every scene in every half of every palette, night and day, as the plugin
+// builds them; `quick` is the same scene with its event every few seconds,
+// to watch one without waiting.
 const looks = SCENE_IDS.flatMap(sceneId =>
-  PALETTE_IDS.map(id => {
-    const item = SCENES[sceneId]
-    const palette = PALETTES[id]
-    const scene = item.build(palette, false)
-    const quick = item.build(palette, true)
-    const problems = sceneProblems(scene)
-    writeFileSync(join(out, `scene-${sceneId}-${id}.svg`), scene)
-    console.log(`${sceneId} ${id}: ${scene.length} characters${problems.length === 0 ? '' : `\n  ${problems.join('\n  ')}`}`)
+  MODES.flatMap(mode =>
+    PALETTE_IDS.map(id => {
+      const item = SCENES[sceneId]
+      const palette = paletteOf(id, mode)
+      const scene = item.build(palette, false)
+      const quick = item.build(palette, true)
+      const problems = sceneProblems(scene)
+      writeFileSync(join(out, `scene-${sceneId}-${palette.id}.svg`), scene)
+      console.log(`${sceneId} ${palette.id}: ${scene.length} characters${problems.length === 0 ? '' : `\n  ${problems.join('\n  ')}`}`)
 
-    return { id: `${sceneId}-${id}`, label: `${item.label} · ${palette.label}`, palette, scene, quick, problems }
-  }),
+      return { id: `${sceneId}-${palette.id}`, label: `${item.label[mode]} · ${palette.label}`, palette, scene, quick, problems }
+    }),
+  ),
 )
 
 // Every glyph large, in its cell, to judge the drawing.

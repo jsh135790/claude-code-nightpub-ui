@@ -3,7 +3,7 @@
 # Claude Code Status Line — capsules with Nerd Font icons
 #    model · effort    dir    git    ctx%    cost    vim
 # Catppuccin Mocha by itself; with the nightpub-ui plugin, the NightPub
-# palette chosen on its Look page. One jq call and one git call per draw;
+# palette chosen on its Look page, night or day, or Catppuccin Latte by day. One jq call and one git call per draw;
 # usage detail lives in the plugin's panel. Respects NO_COLOR.
 # =============================================================================
 
@@ -30,8 +30,10 @@ fi
 #    <config>/nightpub-ui/palette, a line each:
 #        nightpub-ui/1 <id> <nine R;G;B colours> end
 #        nightpub-ui/1 show <capsules> end
-#    The first is the palette chosen on the plugin's Look page, the second the
-#    capsules its Prompt page leaves on. Both are only ever read as text,
+#    The first is the palette chosen on the plugin's Look page, in the half
+#    the terminal's Mode wears (`ink`, or `ink-light` by day; with the palette
+#    off, `nightpub-ui/1 latte end` by day), the second the capsules its
+#    Prompt page leaves on. Both are only ever read as text,
 #    never run, and a line that reads any other way, or no file, changes
 #    nothing: every capsule is drawn, in the colours further down.
 # ---------------------------------------------------------------------------
@@ -165,9 +167,16 @@ C_OK="166;227;161" C_WARN="249;226;175" C_BAD="243;139;168"
 
 # The palette the plugin left (section 1), its nine colours being: text on a
 # capsule, secondary text, accent, plain capsule, text on a plain capsule,
-# success, warning, danger, info. A line that reads any other way
-# (`nightpub-ui/1 off end` among them) keeps the colours above.
+# success, warning, danger, info. `nightpub-ui/1 latte end` is a terminal on
+# day with the palette off: Catppuccin Latte, Mocha's light flavour. A line
+# that reads any other way (`nightpub-ui/1 off end` among them) keeps the
+# colours above.
 read -r -a P <<<"${PALETTE_LINE%$'\r'}"
+if [[ ${#P[@]} -eq 3 && "${P[0]}" == "nightpub-ui/1" && "${P[1]}" == "latte" && "${P[2]}" == "end" ]]; then
+  INK="239;241;245" DIM_INK="188;192;204" PLAIN_INK="239;241;245"
+  C_MODEL="136;57;239" C_DIR="30;102;245" C_GIT="64;160;43" C_COST="254;100;11" C_VIM="114;135;253"
+  C_OK="64;160;43" C_WARN="223;142;29" C_BAD="210;15;57"
+fi
 if [[ ${#P[@]} -eq 12 && "${P[0]}" == "nightpub-ui/1" && "${P[11]}" == "end" ]]; then
   RGB='^[0-9]{1,3};[0-9]{1,3};[0-9]{1,3}$'
   is_palette=1

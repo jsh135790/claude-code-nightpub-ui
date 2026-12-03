@@ -21,6 +21,7 @@ import type {
   FileStat,
   Frame,
   GitInfo,
+  Mode,
   Phase,
   RateSample,
   SessionTotals,
@@ -36,7 +37,7 @@ import type {
 import { SCENES, sceneOf } from './backdrop'
 import { DEFAULT_LOOK, PALETTE_CHOICES, SCENE_CHOICES, isSameLook, sceneIn, toLook } from './look'
 import type { LookChoice, PaletteChoice, SceneChoice } from './look'
-import { PALETTES, desktopColors } from './palettes'
+import { MODES, desktopColors, paletteOf } from './palettes'
 import type { Palette } from './palettes'
 import { CAPSULES, statuslineCommand, tellStatusline } from './statusline'
 import type { Capsule } from './statusline'
@@ -87,7 +88,7 @@ const AGENT_TOOLS: ReadonlySet<string> = new Set(['Agent', 'Task'])
 // what tool.call carries beside the tool's own arguments
 const ENVELOPE_KEYS: ReadonlySet<string> = new Set(['tool', 'tool_use_id', 'agentId', 'consent'])
 
-// Catppuccin Mocha: what the panel wears while no NightPub palette is on.
+// Catppuccin Mocha: what the panel wears by night while no NightPub palette is on.
 const MOCHA = {
   base: '#1e1e2e',
   surface1: '#45475a',
@@ -109,6 +110,26 @@ const MOCHA = {
 
 /** The colours the panel draws with, by the names Catppuccin gives them. */
 type PanelColors = { readonly [K in keyof typeof MOCHA]: string }
+
+// Catppuccin Latte, Mocha's light flavour: the panel by day with no palette on.
+const LATTE: PanelColors = {
+  base: '#eff1f5',
+  surface1: '#bcc0cc',
+  surface2: '#acb0be',
+  overlay0: '#9ca0b0',
+  subtext: '#6c6f85',
+  text: '#4c4f69',
+  lavender: '#7287fd',
+  mauve: '#8839ef',
+  pink: '#ea76cb',
+  blue: '#1e66f5',
+  sapphire: '#209fb5',
+  teal: '#179299',
+  green: '#40a02b',
+  yellow: '#df8e1d',
+  peach: '#fe640b',
+  red: '#d20f39',
+}
 
 /** The colours and the tables made from them, for one palette. */
 type Paint = {
@@ -159,6 +180,7 @@ const TERMINAL_DEFAULTS: PanelSettings = {
   versions: false,
   icons: 'nerd',
   spinnerWave: true,
+  mode: 'night',
   statusLine: true,
   statusModel: true,
   statusDir: true,
@@ -194,6 +216,7 @@ const normalizeSettings = (raw: unknown, key: SurfaceKey): PanelSettings => {
     recentCalls: LIST_COUNTS.find(n => n === r.recentCalls) ?? base.recentCalls,
     changedFiles: LIST_COUNTS.find(n => n === r.changedFiles) ?? base.changedFiles,
     icons: r.icons === 'unicode' || r.icons === 'nerd' ? r.icons : base.icons,
+    mode: r.mode === 'day' || r.mode === 'night' ? r.mode : base.mode,
   }
 }
 
@@ -814,7 +837,7 @@ const wearLook = async ($: EngineInterface, look: LookChoice): Promise<void> => 
   const scene = sceneIn(look)
   try {
     await $.theme.set({
-      colors: desktopColors(PALETTES[look.palette]).theme,
+      colors: desktopColors(paletteOf(look.palette, look.mode)).theme,
       ...(scene === undefined ? {} : { backdrop: { scene } }),
     })
     hasTheme = true
@@ -852,18 +875,26 @@ let statusLineOwner: 'plugin' | 'settings' | undefined
 const shownCapsules = (s: PanelSettings): Capsule[] => (s.statusLine ? CAPSULES.filter(c => s[CAPSULE_FLAGS[c]]) : [])
 
 /**
- * Leaves the status line script the palette, and the capsules the terminal's
- * settings show as the store has them now: another session may have changed
- * them since this one read them.
+ * The terminal's settings as the store has them now: another session may have
+ * changed them since this one read them, and at a start they are not yet read.
  */
-const tellScript = async ($: EngineInterface, palette: PaletteChoice): Promise<void> => {
+const storedTerminal = async ($: EngineInterface): Promise<PanelSettings> => {
   let stored: unknown
   try {
     stored = await $.store.get(settingsKey('terminal'))
   } catch {
     stored = undefined
   }
-  await tellStatusline($, palette, shownCapsules(normalizeSettings(stored, 'terminal')))
+  return normalizeSettings(stored, 'terminal')
+}
+
+/**
+ * Leaves the status line script the palette, in the terminal's own mode, and
+ * the capsules the terminal's settings show, as the store has them now.
+ */
+const tellScript = async ($: EngineInterface, palette: PaletteChoice): Promise<void> => {
+  const terminal = await storedTerminal($)
+  await tellStatusline($, palette, terminal.mode, shownCapsules(terminal))
 }
 
 /** Changes the look for every surface: in the session, on screen and in the store. */
@@ -872,8 +903,11 @@ const changeLook = async ($: EngineInterface, patch: Partial<LookChoice>): Promi
   const look = toLook({ ...before, ...patch })
   if (isSameLook(before, look)) return
   await update($, lookAtom, () => look)
-  if (look.palette === 'off') await clearLook($)
-  else await wearLook($, look)
+  if (look.palette !== 'off') await wearLook($, look)
+  // Only the moment the palette goes off takes the theme down: a change made
+  // while it is off, the mode or the background, leaves whatever theme is on
+  // screen alone, since it may be another mod's.
+  else if (before.palette !== 'off') await clearLook($)
   if (look.palette !== before.palette) await tellScript($, look.palette)
   try {
     await $.store.set(LOOK_KEY, look)
@@ -899,8 +933,9 @@ const followLook = async ($: EngineInterface): Promise<void> => {
   if (stored.palette !== before.palette) await tellScript($, stored.palette)
 }
 
-/** The terminal theme that goes with a palette, as `/theme` lists it. */
-const terminalTheme = (palette: Exclude<PaletteChoice, 'off'>): string => `NightPub · ${PALETTES[palette].label}`
+/** The terminal theme that goes with a palette's half, as `/theme` lists it. */
+const terminalTheme = (palette: Exclude<PaletteChoice, 'off'>, mode: Mode): string =>
+  `NightPub · ${paletteOf(palette, mode).label}`
 
 // ── settings, cache, spend, notifications, files ──────────────────────────
 
@@ -934,10 +969,10 @@ const changeSettings = async ($: EngineInterface, surface: string, patch: Partia
   } catch {
     // kept for this session
   }
-  // the status line is the terminal's: its script is told what to draw now
-  if (key === 'terminal' && Object.keys(patch).some(name => name.startsWith('status'))) {
+  // the status line is the terminal's: its script is told what to draw now, and in which mode
+  if (key === 'terminal' && Object.keys(patch).some(name => name.startsWith('status') || name === 'mode')) {
     const now = settingsFor(await read($, settingsAtom), 'terminal')
-    await tellStatusline($, (await lookNow($)).palette, shownCapsules(now))
+    await tellStatusline($, (await lookNow($)).palette, now.mode, shownCapsules(now))
   }
 }
 
@@ -951,6 +986,12 @@ const primarySettings = async ($: EngineInterface): Promise<PanelSettings> => {
   }
   return settingsFor(await read($, settingsAtom), surface)
 }
+
+/**
+ * The mode a surface draws in: a terminal's own, since its ground is the
+ * terminal's, and the look's on Claude Desktop and every other surface.
+ */
+const modeFor = (surface: string, s: PanelSettings, chosen: LookChoice): Mode => (surface === 'terminal' ? s.mode : chosen.mode)
 
 const HOST_ENTRYPOINTS: ReadonlySet<string> = new Set(['claude-desktop', 'claude-desktop-3p', 'local-agent'])
 
@@ -1396,6 +1437,7 @@ const paintOf = (c: PanelColors, slices: Record<string, string> = sliceColors(c)
 })
 
 const MOCHA_PAINT = paintOf(MOCHA)
+const LATTE_PAINT = paintOf(LATTE)
 
 // The panel in a NightPub palette, fewer hues than Catppuccin gave it: the
 // accent for every label and figure, info for what is live, and the three
@@ -1435,15 +1477,23 @@ const nightpubSlices = (p: Palette): Record<string, string> => {
   }
 }
 
-const paints = new Map<PaletteChoice, Paint>([['off', MOCHA_PAINT]])
+const paints = new Map<string, Paint>([
+  ['off/night', MOCHA_PAINT],
+  ['off/day', LATTE_PAINT],
+])
 
-/** What a palette paints the panel with: Catppuccin while it is off. Made once a palette. */
-const paintFor = (choice: PaletteChoice): Paint => {
-  const known = paints.get(choice)
+/**
+ * What a palette paints the panel with, in a mode: that half of it, or
+ * Catppuccin while it is off, Mocha by night and Latte by day. Made once a pair.
+ */
+const paintFor = (choice: PaletteChoice, mode: Mode): Paint => {
+  const key = `${choice}/${mode}`
+  const known = paints.get(key)
   if (known !== undefined) return known
-  const palette = choice === 'off' ? undefined : PALETTES[choice]
-  const paint = palette === undefined ? MOCHA_PAINT : paintOf(nightpubColors(palette), nightpubSlices(palette))
-  paints.set(choice, paint)
+  if (choice === 'off') return mode === 'day' ? LATTE_PAINT : MOCHA_PAINT
+  const palette = paletteOf(choice, mode)
+  const paint = paintOf(nightpubColors(palette), nightpubSlices(palette))
+  paints.set(key, paint)
   return paint
 }
 
@@ -1797,11 +1847,17 @@ const countRow = (s: PanelSettings, id: 'recentCalls' | 'changedFiles', label: s
   patch: { [id]: nextOf<number>(LIST_COUNTS, s[id]) },
 })
 
-const sceneName = (scene: SceneChoice): string => (scene === 'none' ? 'none' : SCENES[scene].label)
+const sceneName = (scene: SceneChoice, mode: Mode): string => (scene === 'none' ? 'none' : SCENES[scene].label[mode])
 
-/** The Look page: the palette and the background every surface shares, then what this surface alone draws with. */
+/**
+ * The Look page: the palette, this surface's mode and the background, then
+ * what this surface alone draws with. The palette and the background are the
+ * same everywhere; the mode is Claude Desktop's on every surface but a
+ * terminal, which keeps its own.
+ */
 const lookRows = (surface: string, s: PanelSettings, chosen: LookChoice): SettingRow[] => {
   const isWorn = chosen.palette !== 'off'
+  const mode = modeFor(surface, s, chosen)
   const rows: SettingRow[] = [
     {
       id: 'palette',
@@ -1811,9 +1867,17 @@ const lookRows = (surface: string, s: PanelSettings, chosen: LookChoice): Settin
       look: { palette: nextOf(PALETTE_CHOICES, chosen.palette) },
     },
     {
+      id: 'mode',
+      label: 'Mode',
+      value: mode,
+      // with the palette off it still turns the panel's own colours night or day
+      isOn: true,
+      ...(surface === 'terminal' ? { patch: { mode: nextOf(MODES, s.mode) } } : { look: { mode: nextOf(MODES, chosen.mode) } }),
+    },
+    {
       id: 'scene',
       label: 'Background',
-      value: sceneName(chosen.scene),
+      value: sceneName(chosen.scene, mode),
       // a background is drawn in a palette: with none on, it waits
       isOn: isWorn && chosen.scene !== 'none',
       look: { scene: nextOf(SCENE_CHOICES, chosen.scene) },
@@ -1836,14 +1900,19 @@ const lookRows = (surface: string, s: PanelSettings, chosen: LookChoice): Settin
 }
 
 /** What the Look page says under its rows. */
-const lookNotes = (surface: string, chosen: LookChoice): string[] => {
+const lookNotes = (surface: string, s: PanelSettings, chosen: LookChoice): string[] => {
   const notes = ['Palette and background are the same on every surface.']
-  if (surface !== 'terminal') return notes
+  if (surface !== 'terminal') {
+    notes.push(
+      "Mode turns Claude Desktop night or day with the palette; with the palette off it turns only the panel's colours. A terminal keeps a mode of its own.",
+    )
+    return notes
+  }
   // a terminal has nothing behind its text: say so, where the row would promise a background
   notes.push("The background is drawn in Claude Desktop. A terminal has none: here it only picks the spinner wave's glyphs.")
-  notes.push('Icons and the spinner wave apply to the terminal only.')
+  notes.push("Mode, icons and the spinner wave apply to the terminal only. Set Mode to match the terminal's ground.")
   if (chosen.palette !== 'off') {
-    notes.push(`A terminal takes its colours from /theme: pick "${terminalTheme(chosen.palette)}" there.`)
+    notes.push(`A terminal takes its colours from /theme: pick "${terminalTheme(chosen.palette, s.mode)}" there.`)
   }
   return notes
 }
@@ -1960,7 +2029,7 @@ const settingsPage = (
           : alertRows(s)
   const notes =
     page === 'look'
-      ? lookNotes(surface, chosen)
+      ? lookNotes(surface, s, chosen)
       : page === 'prompt'
         ? promptNotes(surface)
         : [`These apply to ${surfaceName(surface)} only.`]
@@ -2042,9 +2111,12 @@ export const register: Register = on => {
       await wearLook($, chosen)
       await tellScript($, chosen.palette)
       if (chosen.palette !== 'off' && e.surface === 'terminal' && e.isInteractive && (await $.store.get(HINT_KEY)) !== true) {
-        $.ui.toast(`A terminal takes its colours from /theme: pick "${terminalTheme(chosen.palette)}" there.`, {
-          timeoutMs: 15_000,
-        })
+        const mode = (await storedTerminal($)).mode
+        const other = nextOf(MODES, mode)
+        $.ui.toast(
+          `A terminal takes its colours from /theme: pick "${terminalTheme(chosen.palette, mode)}" there, or "${terminalTheme(chosen.palette, other)}" with Mode on ${other}.`,
+          { timeoutMs: 15_000 },
+        )
         await $.store.set(HINT_KEY, true)
       }
     } catch {
@@ -2403,7 +2475,7 @@ export const register: Register = on => {
     const { Box, Text, Button } = ui
     const settings = settingsFor(await read($, settingsAtom), e.surface)
     const chosen = await lookNow($)
-    const look = lookFor(e.surface, iconChoice(e.surface, settings), paintFor(chosen.palette))
+    const look = lookFor(e.surface, iconChoice(e.surface, settings), paintFor(chosen.palette, modeFor(e.surface, settings, chosen)))
     const { icons, paint } = look
     const C = look.c
     if ((await read($, paneViewAtom)) === 'settings') {
@@ -2799,7 +2871,8 @@ export const register: Register = on => {
 
     const ui: Ui = $.ui.resolve(e)
     const { Box, Text } = ui
-    const look = lookFor(e.surface, iconChoice(e.surface, settings), paintFor((await lookNow($)).palette))
+    const chosen = await lookNow($)
+    const look = lookFor(e.surface, iconChoice(e.surface, settings), paintFor(chosen.palette, modeFor(e.surface, settings, chosen)))
     const { icons } = look
     const C = look.c
     const [activity, frame, work, stream, agents] = await Promise.all([
@@ -2852,7 +2925,7 @@ export const register: Register = on => {
     const ui: Ui = $.ui.resolve(e)
     const Svg = ui.Svg
     if (Svg === undefined) return next(e)
-    const drawn = sceneOf(scene, PALETTES[chosen.palette])
+    const drawn = sceneOf(scene, paletteOf(chosen.palette, chosen.mode))
     return <Svg source={drawn.source} alt={drawn.alt} isInteractive />
   })
 

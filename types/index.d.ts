@@ -76,6 +76,11 @@ export type PanelSettings = {
   icons: 'nerd' | 'unicode'
   /** The terminal's spinner wave, while a look is on. */
   spinnerWave: boolean
+  /**
+   * The terminal's own mode: its panel, band and status line wear the night
+   * or the day half of the palette. Claude Desktop's is the look's.
+   */
+  mode: Mode
   /** The terminal's status line, as the script in extras/statusline draws it: off, it draws nothing. */
   statusLine: boolean
   /** The status line's capsules, one switch each. */
@@ -87,14 +92,20 @@ export type PanelSettings = {
   statusVim: boolean
 }
 
+/** Which half of a NightPub palette is worn: the dark one or the light one. */
+export type Mode = 'night' | 'day'
+
 /**
  * The look chosen on the settings page, one for every surface: a NightPub
  * palette, or `off` for the panel's own colours and no theme, and the scene
- * behind the conversation, or `none`.
+ * behind the conversation, or `none`. `mode` is Claude Desktop's: night or
+ * day, the theme, the scene and the panel alike. A terminal keeps its own, in
+ * `PanelSettings.mode`, since its ground is the terminal's.
  */
 export type LookChoice = {
   palette: 'ink' | 'tavern' | 'midnight' | 'off'
   scene: 'glyph-sea' | 'pixel-night' | 'none'
+  mode: Mode
 }
 
 export type PaneView = 'dash' | 'settings'

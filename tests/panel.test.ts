@@ -47,7 +47,7 @@ const BLOCKS = /[▀-▟]/
 // turned off, and no look: the panel in its own colours. The tests written
 // for that run with these on both surfaces; a test of what a new install
 // shows passes `fresh`.
-const NO_LOOK = { palette: 'off', scene: 'none' } as const
+const NO_LOOK = { palette: 'off', scene: 'none', mode: 'night' } as const
 const EVERYTHING = {
   modelLine: true,
   legend: true,
@@ -1400,6 +1400,7 @@ test('the Look page changes the palette and the background for every surface', a
   await ui.press({ key: 'open-settings' })
   await ui.redraw()
   expect((await ui.find({ key: 'set-palette' }))?.props.label).toBe('ink')
+  expect((await ui.find({ key: 'set-mode' }))?.props.label).toBe('night')
   expect((await ui.find({ key: 'set-scene' }))?.props.label).toBe('glyph sea')
   expect(await ui.find({ type: 'Text', text: /the same on every surface/ })).toBeDefined()
   // the desktop draws the background: nothing to explain there
@@ -1415,7 +1416,7 @@ test('the Look page changes the palette and the background for every surface', a
   expect((await ui.find({ key: 'set-palette' }))?.props.label).toBe('tavern')
   expect((await ui.find({ key: 'set-scene' }))?.props.label).toBe('pixel night')
   // one key for every surface, beside the settings each surface keeps
-  expect(store.look).toEqual({ palette: 'tavern', scene: 'pixel-night' })
+  expect(store.look).toEqual({ palette: 'tavern', scene: 'pixel-night', mode: 'night' })
   expect(store['settings.desktop']).toBeUndefined()
   expect(theme.sets.at(-1)?.backdrop).toEqual({ scene: 'pixel-night' })
 
@@ -1433,6 +1434,7 @@ test('the Look page changes the palette and the background for every surface', a
   const terminal = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await terminal.redraw()
   expect((await terminal.find({ key: 'set-palette' }))?.props.label).toBe('tavern')
+  expect((await terminal.find({ key: 'set-mode' }))?.props.label).toBe('night')
   expect(await terminal.find({ key: 'set-icons' })).toBeDefined()
   expect(await terminal.find({ key: 'set-spinnerWave' })).toBeDefined()
   expect(await terminal.find({ type: 'Text', text: /pick "NightPub · Tavern Glow"/ })).toBeDefined()
@@ -1460,8 +1462,20 @@ test('the palette turned off clears the theme once, and the next start sets none
   expect(theme.clears).toBe(1)
   expect(theme.sets.length).toBe(1)
   // the background is kept for when a palette comes back, and waits dim
-  expect(store.look).toEqual({ palette: 'off', scene: 'glyph-sea' })
+  expect(store.look).toEqual({ palette: 'off', scene: 'glyph-sea', mode: 'night' })
   expect((await ui.find({ key: 'set-scene' }))?.props.dimColor).toBe(true)
+  // the background and the mode changed while off: the theme on screen is left as it is
+  await ui.press({ key: 'set-scene' })
+  await ui.press({ key: 'set-mode' })
+  await clock.settle()
+  expect(theme.clears).toBe(1)
+  expect(theme.sets.length).toBe(1)
+  await ui.press({ key: 'set-scene' })
+  await ui.press({ key: 'set-scene' })
+  await ui.press({ key: 'set-mode' })
+  await clock.settle()
+  await ui.redraw()
+  expect(store.look).toEqual({ palette: 'off', scene: 'glyph-sea', mode: 'night' })
   // the panel is back in its own colours
   await ui.press({ key: 'settings-back' })
   await ui.redraw()
@@ -1494,6 +1508,166 @@ test('a look changed in another session is followed at the next heartbeat', asyn
   await ui.unmount()
 })
 
+// ink and paper's light half, as NightPub ships it, and Catppuccin Latte's mauve
+const INK_DAY = { canvas: '#fafaf8', accent: '#2f4f7f' }
+const LATTE_MAUVE = '#8839ef'
+
+test('Mode on day puts Claude Desktop in the light half: the theme, the panel, the background', async ($, on) => {
+  const { store, theme, writes } = engine(on, [], { fresh: true, surfaces: ['desktop'], env: CONFIG })
+  const clock = mock.clock(on, { now: 1_000_000 })
+  await $.session.start(DESKTOP_START)
+  await clock.settle()
+  expect(theme.sets[0]?.colors?.inputs.dark).toBeDefined()
+  expect(theme.sets[0]?.colors?.inputs.light).toBeUndefined()
+  const written = writes.length
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'open-settings' })
+  await ui.redraw()
+  expect(await ui.find({ type: 'Text', text: /A terminal keeps a mode of its own/ })).toBeDefined()
+  await ui.press({ key: 'set-mode' })
+  await ui.press({ key: 'set-scene' })
+  await clock.settle()
+  await ui.redraw()
+  expect((await ui.find({ key: 'set-mode' }))?.props.label).toBe('day')
+  // the pixel scene is one choice, named for the mode it is drawn in
+  expect((await ui.find({ key: 'set-scene' }))?.props.label).toBe('pixel day')
+  expect(store.look).toEqual({ palette: 'ink', scene: 'pixel-night', mode: 'day' })
+  expect(store['settings.desktop']).toBeUndefined()
+  const worn = theme.sets.at(-1)?.colors
+  expect(worn?.inputs.light).toBeDefined()
+  expect(worn?.inputs.dark).toBeUndefined()
+  expect(worn?.label).toBe('NightPub · Ink & Paper · Paper')
+  expect(theme.sets.at(-1)?.backdrop).toEqual({ scene: 'pixel-night' })
+  expect(theme.clears).toBe(0)
+  // the status line is the terminal's, in the terminal's own mode: nothing to tell it
+  expect(writes.length).toBe(written)
+
+  // the panel in the light half
+  await ui.press({ key: 'settings-back' })
+  await ui.redraw()
+  const colours = await coloursOf(ui)
+  expect(colours.has(INK_DAY.accent)).toBe(true)
+  expect(colours.has(INK_DAY.canvas)).toBe(true)
+  expect(colours.has(INK.accent)).toBe(false)
+  await ui.unmount()
+
+  // the background drawn by day
+  const backdrop = await $.ui.mount({ ...BACKDROP, props: { ...BACKDROP.props, scene: 'pixel-night' }, surface: 'desktop' })
+  const svg = await backdrop.find({ type: 'Svg' })
+  expect(String(svg?.props.source)).toContain(`fill="${INK_DAY.canvas}"`)
+  expect(String(svg?.props.alt)).toMatch(/pixel day/)
+  await backdrop.unmount()
+
+  // a terminal's pane keeps a mode of its own: night, in the dark half
+  const terminal = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect((await coloursOf(terminal)).has(INK.accent)).toBe(true)
+  await terminal.unmount()
+})
+
+test('a mode changed in another session is followed at the next heartbeat', async ($, on) => {
+  const { store, theme } = engine(on, [], { fresh: true, surfaces: ['desktop'] })
+  const clock = mock.clock(on, { now: 1_000_000 })
+  await $.session.start(DESKTOP_START)
+  await clock.settle()
+  store.look = { palette: 'ink', scene: 'glyph-sea', mode: 'day' }
+  await clock.advance(31_000)
+  expect(theme.sets.length).toBe(2)
+  expect(theme.sets[1]?.colors?.inputs.light).toBeDefined()
+  expect(theme.sets[1]?.backdrop).toEqual({ scene: 'glyph-sea' })
+  // off over there: cleared once; then back to night while off, and nothing more
+  store.look = { palette: 'off', scene: 'glyph-sea', mode: 'day' }
+  await clock.advance(31_000)
+  expect(theme.clears).toBe(1)
+  store.look = { palette: 'off', scene: 'glyph-sea', mode: 'night' }
+  await clock.advance(31_000)
+  expect(theme.clears).toBe(1)
+  expect(theme.sets.length).toBe(2)
+})
+
+test('with the palette off, Mode on day turns only the panel: Catppuccin Latte, and no theme', async ($, on) => {
+  const { theme } = engine(on, [], { fresh: true, surfaces: ['desktop'], store: { look: { palette: 'off', scene: 'glyph-sea', mode: 'day' } } })
+  const clock = mock.clock(on, { now: 1_000_000 })
+  await $.session.start(DESKTOP_START)
+  await clock.settle()
+  expect(theme.sets.length).toBe(0)
+  expect(theme.clears).toBe(0)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const colours = await coloursOf(ui)
+  expect(colours.has(LATTE_MAUVE)).toBe(true)
+  expect(colours.has(MAUVE)).toBe(false)
+  await ui.unmount()
+})
+
+test("a terminal's Mode is its own: the status line, the panel and the Look page follow it", async ($, on) => {
+  const { store, theme, files } = engine(on, [], { fresh: true, env: CONFIG })
+  const clock = mock.clock(on, { now: 1_000_000 })
+  await $.session.start(TERMINAL_START)
+  await clock.settle()
+  expect(files[PALETTE_FILE]).toBe(INK_LINE)
+  const sets = theme.sets.length
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await ui.press({ key: 'open-settings' })
+  await ui.redraw()
+  expect(await ui.find({ type: 'Text', text: /pick "NightPub · Ink & Paper" there/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Set Mode to match the terminal's ground/ })).toBeDefined()
+  await ui.press({ key: 'set-mode' })
+  await clock.settle()
+  await ui.redraw()
+  expect((await ui.find({ key: 'set-mode' }))?.props.label).toBe('day')
+  expect(store['settings.terminal']).toEqual({ mode: 'day' })
+  // Claude Desktop's theme is the look's, and the look is as it was
+  expect(theme.sets.length).toBe(sets)
+  expect(files[PALETTE_FILE]).toBe(INK_DAY_LINE)
+  expect(await ui.find({ type: 'Text', text: /pick "NightPub · Ink & Paper · Paper" there/ })).toBeDefined()
+
+  await ui.press({ key: 'settings-back' })
+  await ui.redraw()
+  const colours = await coloursOf(ui)
+  expect(colours.has(INK_DAY.accent)).toBe(true)
+  expect(colours.has(INK.accent)).toBe(false)
+  await ui.unmount()
+
+  // Claude Desktop's pane stays in the look's mode
+  const desktop = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await coloursOf(desktop)).has(INK.accent)).toBe(true)
+  await desktop.unmount()
+})
+
+test('a terminal on day with the palette off draws Catppuccin Latte, and its status line is told so', async ($, on) => {
+  const { theme, files } = engine(on, [], { fresh: true, env: CONFIG, store: { look: { palette: 'off', scene: 'glyph-sea' } } })
+  const clock = mock.clock(on, { now: 1_000_000 })
+  await $.session.start(TERMINAL_START)
+  await clock.settle()
+  expect(files[PALETTE_FILE]).toBeUndefined()
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await ui.press({ key: 'open-settings' })
+  await ui.redraw()
+  await ui.press({ key: 'set-mode' })
+  await clock.settle()
+  expect(files[PALETTE_FILE]).toBe('nightpub-ui/1 latte end\n')
+  await ui.press({ key: 'settings-back' })
+  await ui.redraw()
+  const colours = await coloursOf(ui)
+  expect(colours.has(LATTE_MAUVE)).toBe(true)
+  expect(colours.has(MAUVE)).toBe(false)
+
+  // back to night: Mocha, and the script's own colours
+  await ui.press({ key: 'open-settings' })
+  await ui.redraw()
+  await ui.press({ key: 'set-mode' })
+  await clock.settle()
+  expect(files[PALETTE_FILE]).toBe('nightpub-ui/1 off end\n')
+  await ui.press({ key: 'settings-back' })
+  await ui.redraw()
+  expect((await coloursOf(ui)).has(MAUVE)).toBe(true)
+  await ui.unmount()
+  expect(theme.sets.length).toBe(0)
+  expect(theme.clears).toBe(0)
+})
+
 test('a terminal is told once where its colours come from', async ($, on) => {
   const { toasts } = engine(on, [], { fresh: true })
   const clock = mock.clock(on, { now: 1_000_000 })
@@ -1501,7 +1675,16 @@ test('a terminal is told once where its colours come from', async ($, on) => {
   await $.session.start(TERMINAL_START)
   await clock.settle()
   expect(toasts.length).toBe(1)
-  expect(toasts[0]).toContain('NightPub · Ink & Paper')
+  expect(toasts[0]).toContain('pick "NightPub · Ink & Paper" there, or "NightPub · Ink & Paper · Paper" with Mode on day.')
+})
+
+test("a terminal on day is pointed at the palette's light theme", async ($, on) => {
+  const { toasts } = engine(on, [], { fresh: true, store: { 'settings.terminal': { mode: 'day' } } })
+  const clock = mock.clock(on, { now: 1_000_000 })
+  await $.session.start(TERMINAL_START)
+  await clock.settle()
+  expect(toasts.length).toBe(1)
+  expect(toasts[0]).toContain('pick "NightPub · Ink & Paper · Paper" there, or "NightPub · Ink & Paper" with Mode on night.')
 })
 
 test("a terminal's spinner keeps its word behind a run of the background's glyphs", async ($, on) => {
@@ -1575,6 +1758,9 @@ const CONFIG = { CLAUDE_CONFIG_DIR: 'C:/cfg' }
 // ink and paper: canvas, strong border, accent, strong border, primary text, success, warning, danger, info
 const INK_LINE =
   'nightpub-ui/1 ink 18;18;18 58;58;58 163;182;220 58;58;58 233;231;227 128;185;139 216;163;92 226;106;97 125;188;180 end\n'
+// the same, from ink and paper's light half
+const INK_DAY_LINE =
+  'nightpub-ui/1 ink-light 250;250;248 194;194;186 47;79;127 194;194;186 26;26;26 58;119;72 158;95;18 178;53;46 42;117;112 end\n'
 
 test('the status line is left the palette in a file, one line it can check', async ($, on) => {
   const { files, writes } = engine(on, [], { fresh: true, surfaces: ['desktop'], env: CONFIG })

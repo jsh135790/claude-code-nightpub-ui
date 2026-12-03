@@ -1,6 +1,6 @@
 # nightpub-ui
 
-把 NightPub 的深色外观搬到 Claude Code 和 Claude Desktop，外加一块跟着外观走的实时用量面板：三套配色、两个会动的背景，侧边栏里看上下文、花费、限额和活动，输入框上方有一行实时横幅，还有一份同风格的 statusline。所有选项都在面板的设置页里。
+把 NightPub 的外观搬到 Claude Code 和 Claude Desktop，深色浅色都有，外加一块跟着外观走的实时用量面板：三套配色（各有深浅两半）、两个会动的背景，侧边栏里看上下文、花费、限额和活动，输入框上方有一行实时横幅，还有一份同风格的 statusline。所有选项都在面板的设置页里。
 
 [English](README.md) | 简体中文
 
@@ -12,19 +12,22 @@
 
 ## 外观
 
-**配色（Palette）**：`ink`（Ink & Paper，墨与纸）、`tavern`（Tavern Glow，酒馆暖光）、`midnight`（Midnight Indigo，午夜靛蓝），或者 `off`。选了配色，Claude Desktop 整个窗口、面板、横幅和 statusline 都用这套颜色。选 `off` 时插件不设主题，面板用 Catppuccin Mocha，和 0.5.0 之前一样。
+**配色（Palette）**：`ink`（Ink & Paper，墨与纸）、`tavern`（Tavern Glow，酒馆暖光）、`midnight`（Midnight Indigo，午夜靛蓝），或者 `off`。选了配色，Claude Desktop 整个窗口、面板、横幅和 statusline 都用这套颜色。选 `off` 时插件不设主题，面板用 Catppuccin Mocha，和 0.5.0 之前一样；白天模式下换成 Catppuccin Latte。
+
+**模式（Mode）**：`night` 或 `day`。白天模式下配色换成 NightPub 自带的浅色那一半（Ink & Paper · Paper、Tavern Glow · Day、Midnight Indigo · Day），Claude Desktop 跟着变浅，背景也换成浅底的画法。配色为 `off` 时，模式只改面板自己的颜色。
 
 **背景（Background）**，只在 Claude Desktop 里画，铺在对话后面：
 
-- `glyph sea`（字符海）：一片很淡的字符缓缓漂移，偶尔有一圈涟漪扫过，把角落里的 NightPub 标记点亮
+- `glyph sea`（字符海）：一片很淡的字符缓缓漂移，偶尔有一圈涟漪扫过，把角落里的 NightPub 标记点亮。白天是浅底上的深色墨字，画得更淡一些
 - `pixel night`（像素夜景）：稀疏的星星，右上角一轮月亮，底边一排小镇的屋顶，几扇窗亮着灯。大约每分钟一次，流星划过或者蝙蝠掠过月亮，两者轮流出现，酒馆的招牌跟着亮一下
+- `pixel day`（像素白天），是同一个选项在白天的样子：同一座小镇，换成太阳和几朵不动的云，窗户不亮灯。大约每分钟一次，一群鸟飞过或者一朵云飘过太阳，两者轮流出现，酒馆的招牌跟着亮一下
 - `none`：只有配色的底色
 
 两个背景都不用脚本、字体和图片，没有事件的时候只是一格一格地动，窗口闲着时几乎不占资源。系统开了“减少动态效果”时，Claude Desktop 会把它们显示成静止的画面。
 
-**在终端里**，插件没法给 Claude Code 本身换色，所以三套配色做成了主题：在 `/theme` 里选 `NightPub · Ink & Paper`（或者你选的那套）。面板、横幅和 statusline 会自己跟着配色走；Claude 工作时，转圈提示词前面还有一小段背景字符组成的波纹。
+**在终端里**，插件没法给 Claude Code 本身换色，所以三套配色做成了六个主题，每套一深一浅：在 `/theme` 里选 `NightPub · Ink & Paper`（浅色终端选 `NightPub · Ink & Paper · Paper`，或者你选的那套），再到终端的 Look 页把 Mode 设成对应的模式。面板、横幅和 statusline 会自己跟着配色和这个模式走；Claude 工作时，转圈提示词前面还有一小段背景字符组成的波纹。
 
-配色和背景是所有端、所有会话共用的一份。新装的默认是 `ink` 配 `glyph sea`。
+配色和背景是所有端、所有会话共用的一份，模式也是，只有终端的模式单独存一份。新装的默认是 `ink`、夜间模式、配 `glyph sea`。
 
 ## 面板
 
@@ -77,18 +80,20 @@ Claude 工作时，输入框上方还会多出一行横幅：标明当前阶段�
 
 设置页分 **Look**、**Panel**、**Prompt**、**Alerts** 四页，列出所有选项，每项旁边的按钮点一下切换到下一个取值。明细缩进排在所属区块下面，区块关掉时明细变灰。
 
-配色和背景所有端共用一份。其余设置终端和 Claude Desktop 各存一份，在哪一端改就只影响哪一端。这些都存在插件自己的存储里，不在 `settings.json`，所以会重写 `settings.json` 的工具（比如供应商切换器）不会把它们冲掉。
+配色和背景所有端共用一份，模式也是，只有终端的模式单独存。其余设置终端和 Claude Desktop 各存一份，在哪一端改就只影响哪一端。这些都存在插件自己的存储里，不在 `settings.json`，所以会重写 `settings.json` 的工具（比如供应商切换器）不会把它们冲掉。
 
 ### Look
 
 | 设置 | 取值 | 默认 |
 | --- | --- | --- |
 | Palette（配色） | ink、tavern、midnight、off | ink |
-| Background（背景） | glyph sea、pixel night、none | glyph sea |
+| Mode（模式） | night、day | night |
+| Background（背景） | glyph sea、pixel night（白天显示为 pixel day）、none | glyph sea |
 | Icons（仅终端） | nerd、unicode | nerd |
 | Spinner wave（转圈波纹，仅终端） | on、off | on |
 
-- **Palette** 切到 `off` 时，插件设的主题立刻撤掉。之前选的背景会记着，等配色再打开时接着用
+- **Palette** 切到 `off` 时，插件设的主题立刻撤掉。之前选的背景会记着，等配色再打开时接着用。配色关着的时候改模式或背景，屏幕上的主题都不动，因为那可能是别的插件设的
+- **Mode**：在 Claude Desktop 里它让整个窗口跟着配色变成夜间或白天，这个设置除终端外所有端共用。在终端里它是终端自己的，请设成和 `/theme` 里选的主题一致。配色关着时它只改面板的颜色：夜间 Catppuccin Mocha，白天 Latte
 - **Background**：只在 Claude Desktop 里画。终端的文字后面没有可画的层，所以在终端里这一项只决定转圈波纹用哪套字符
 - **Icons**：Claude Desktop 始终画矢量图标
 - **Spinner wave**：波纹用的是背景的字符，所以要先选了背景才有
@@ -159,7 +164,7 @@ Claude 工作时，输入框上方还会多出一行横幅：标明当前阶段�
 
 如果你给旧版本手动装过这个脚本（`~/.claude` 里放了一份，`settings.json` 里写了 `statusLine`），显示的仍然是你那一份。想改用插件自带的，把这一项和那份脚本都删掉即可。想继续用自己那份，就用新脚本覆盖它，胶囊开关要新脚本才认。
 
-脚本会跟着配色走，并且只画 Prompt 页里打开的胶囊。插件把这两样写成文本，放在 Claude 配置目录（`~/.claude`，或 `CLAUDE_CONFIG_DIR`）下的 `nightpub-ui/palette` 里：一行是配色的颜色，有胶囊被关掉时再加一行，列出要画的胶囊。会话启动时、配色或开关变化时更新。脚本只把这两行当文本读，不会执行，而且每一行都要确认里面只有它要的内容才采用；否则就用 Catppuccin Mocha 画出全部胶囊，没装插件时也是这样。用 NightPub 配色时胶囊的色数更少：模型用强调色，目录和花费是素色胶囊。
+脚本会跟着配色走（用终端模式对应的那一半），并且只画 Prompt 页里打开的胶囊。插件把这两样写成文本，放在 Claude 配置目录（`~/.claude`，或 `CLAUDE_CONFIG_DIR`）下的 `nightpub-ui/palette` 里：一行是配色的颜色，有胶囊被关掉时再加一行，列出要画的胶囊。会话启动时、配色或开关变化时更新。脚本只把这两行当文本读，不会执行，而且每一行都要确认里面只有它要的内容才采用；否则就用 Catppuccin Mocha 画出全部胶囊，没装插件时也是这样。配色关着、终端模式是白天时，改用 Catppuccin Latte。用 NightPub 配色时胶囊的色数更少：模型用强调色，目录和花费是素色胶囊。
 
 ## 从 capsule-panel 升级
 
@@ -182,7 +187,7 @@ node scripts/preview.mjs /path/to/an/empty/folder
 
 `tsconfig.json` 继承自 `.claude-plugin/types/tsconfig.json`，这个文件要等 Claude Code 第一次加载插件时才会生成，所以做类型检查之前先把插件跑一次。生成的类型声明是那个版本自己的，请用 2.1.325 或更新的版本做类型检查。
 
-`scripts/preview.mjs` 生成一个预览页，按 Claude Desktop 的画法显示每个背景在每套配色下的样子，每个背景还有一个事件来得很快的版本，不用干等。`scripts/build-terminal-themes.mjs` 根据 `hooks/palettes.ts` 生成 `themes/`，`scripts/bake-mark.mjs` 把 NightPub 标记烘焙成背景用的字符格。
+`scripts/preview.mjs` 生成一个预览页，按 Claude Desktop 的画法显示每个背景在每套配色、夜间和白天下的样子，每个背景还有一个事件来得很快的版本，不用干等。`scripts/build-terminal-themes.mjs` 根据 `hooks/palettes.ts` 生成 `themes/`，每套配色一深一浅两个主题，`scripts/bake-mark.mjs` 把 NightPub 标记烘焙成背景用的字符格。
 
 ## 许可证
 

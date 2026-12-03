@@ -1,4 +1,6 @@
-// Writes the terminal themes, themes/nightpub-<id>.json, from hooks/palettes.ts.
+// Writes the terminal themes, themes/nightpub-<id>.json, from hooks/palettes.ts:
+// each palette's night half on a dark base, and its day half
+// (themes/nightpub-<id>-light.json) on a light one.
 //
 //   node scripts/build-terminal-themes.mjs
 //
@@ -10,7 +12,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { PALETTES, PALETTE_IDS } from '../hooks/palettes.ts'
+import { MODES, PALETTE_IDS, paletteOf } from '../hooks/palettes.ts'
 
 /** `from` moved `amount` of the way to `to`, as #rrggbb. */
 function mix(from, to, amount) {
@@ -88,9 +90,15 @@ function overrides(p) {
 const themes = join(dirname(fileURLToPath(import.meta.url)), '..', 'themes')
 mkdirSync(themes, { recursive: true })
 
-for (const id of PALETTE_IDS) {
-  const palette = PALETTES[id]
-  const theme = { name: `NightPub · ${palette.label}`, base: 'dark', overrides: overrides(palette) }
-  writeFileSync(join(themes, `nightpub-${id}.json`), `${JSON.stringify(theme, null, 2)}\n`)
-  console.log(`themes/nightpub-${id}.json  ${theme.name}`)
+for (const mode of MODES) {
+  for (const id of PALETTE_IDS) {
+    const palette = paletteOf(id, mode)
+    const theme = {
+      name: `NightPub · ${palette.label}`,
+      base: mode === 'day' ? 'light' : 'dark',
+      overrides: overrides(palette),
+    }
+    writeFileSync(join(themes, `nightpub-${palette.id}.json`), `${JSON.stringify(theme, null, 2)}\n`)
+    console.log(`themes/nightpub-${palette.id}.json  ${theme.name}`)
+  }
 }

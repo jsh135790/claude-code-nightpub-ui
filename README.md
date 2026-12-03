@@ -1,6 +1,6 @@
 # nightpub-ui
 
-NightPub's dark look for Claude Code and Claude Desktop, with a live usage panel that wears it: three palettes, two animated backgrounds, a side pane for context, cost, rate limits and activity, a live band above the prompt, and a matching status line. Everything is chosen on the pane's settings page.
+NightPub's look for Claude Code and Claude Desktop, by night or by day, with a live usage panel that wears it: three palettes with a dark and a light half each, two animated backgrounds, a side pane for context, cost, rate limits and activity, a live band above the prompt, and a matching status line. Everything is chosen on the pane's settings page.
 
 English | [简体中文](README.zh-CN.md)
 
@@ -12,19 +12,22 @@ This plugin was called `capsule-panel` up to 0.4.1. See [Upgrading from capsule-
 
 ## The look
 
-**Palette**: `ink` (Ink & Paper), `tavern` (Tavern Glow), `midnight` (Midnight Indigo), or `off`. A palette colours Claude Desktop's whole window, the panel, the band and the status line. With `off`, the plugin sets no theme and the panel is drawn in Catppuccin Mocha, as it was before 0.5.0.
+**Palette**: `ink` (Ink & Paper), `tavern` (Tavern Glow), `midnight` (Midnight Indigo), or `off`. A palette colours Claude Desktop's whole window, the panel, the band and the status line. With `off`, the plugin sets no theme and the panel is drawn in Catppuccin Mocha, as it was before 0.5.0, or in Catppuccin Latte by day.
+
+**Mode**: `night` or `day`. By day a palette wears NightPub's own light half (Ink & Paper · Paper, Tavern Glow · Day, Midnight Indigo · Day), Claude Desktop goes light with it, and the backgrounds are drawn for a light ground. With the palette `off`, the mode turns only the panel's colours.
 
 **Background** (Claude Desktop): what moves behind the conversation.
 
-- `glyph sea`: faint glyphs drifting slowly. Now and then a ripple crosses them and lights the NightPub mark in the corner
+- `glyph sea`: faint glyphs drifting slowly. Now and then a ripple crosses them and lights the NightPub mark in the corner. By day the glyphs are dark ink, kept fainter, on a light ground
 - `pixel night`: a few stars, a moon in the top right corner and a town along the bottom edge with some windows lit. About once a minute a shooting star falls or a bat crosses the moon, in turn, and the tavern sign lights up
+- `pixel day`, the same choice by day: the town under a sun and a few still clouds, its windows unlit. About once a minute a flock of birds crosses or a cloud drifts over the sun, in turn, and the tavern sign lights up
 - `none`: the palette's ground alone
 
 Both are drawn without a script, a font or a picture, and between their events they move a step at a time, so an idle window costs next to nothing. With reduced motion on in the system settings, Claude Desktop shows them as still pictures.
 
-**In a terminal** the plugin cannot repaint Claude Code itself, so it ships the three palettes as themes: pick `NightPub · Ink & Paper` (or the palette you chose) in `/theme`. The panel, the band and the status line follow the palette by themselves, and while Claude works a short wave of the background's glyphs runs before the spinner's word.
+**In a terminal** the plugin cannot repaint Claude Code itself, so it ships the three palettes as six themes, a dark and a light one each: pick `NightPub · Ink & Paper` (or `NightPub · Ink & Paper · Paper` for a light terminal, or the palette you chose) in `/theme`, and set Mode on the terminal's Look page to match. The panel, the band and the status line follow the palette and that mode by themselves, and while Claude works a short wave of the background's glyphs runs before the spinner's word.
 
-The palette and the background are one choice for every surface and session. A new install starts in `ink` over the `glyph sea`.
+The palette and the background are one choice for every surface and session, and so is the mode, except that a terminal keeps a mode of its own. A new install starts in `ink`, by night, over the `glyph sea`.
 
 ## The panel
 
@@ -77,18 +80,20 @@ In Claude Desktop: click + next to the prompt box, then Plugins, add the marketp
 
 The settings page has four pages, **Look**, **Panel**, **Prompt** and **Alerts**, and lists every option with a button that steps through its values. A detail is indented under its section and waits dimmed while the section is off.
 
-The palette and the background are shared by every surface. Everything else is kept once for the terminal and once for Claude Desktop: a change applies to the surface you make it on. All of it is in the plugin's own store, not in `settings.json`, so a tool that rewrites `settings.json` (a provider switcher, say) leaves it alone.
+The palette and the background are shared by every surface, and so is the mode, except in a terminal, which keeps its own. Everything else is kept once for the terminal and once for Claude Desktop: a change applies to the surface you make it on. All of it is in the plugin's own store, not in `settings.json`, so a tool that rewrites `settings.json` (a provider switcher, say) leaves it alone.
 
 ### Look
 
 | Setting | Values | Default |
 | --- | --- | --- |
 | Palette | ink, tavern, midnight, off | ink |
-| Background | glyph sea, pixel night, none | glyph sea |
+| Mode | night, day | night |
+| Background | glyph sea, pixel night (pixel day by day), none | glyph sea |
 | Icons (terminal only) | nerd, unicode | nerd |
 | Spinner wave (terminal only) | on, off | on |
 
-- **Palette** `off` takes the plugin's theme off the screen at once. The background you chose is kept for when a palette comes back
+- **Palette** `off` takes the plugin's theme off the screen at once. The background you chose is kept for when a palette comes back. While the palette is off, changing the mode or the background leaves the theme on screen alone, since it may be another plugin's
+- **Mode**: on Claude Desktop it turns the window night or day with the palette, and the setting is shared with every surface but a terminal. In a terminal it is the terminal's own: set it to match the theme picked in `/theme`. With the palette off it turns only the panel's colours, Catppuccin Mocha by night and Latte by day
 - **Background**: drawn in Claude Desktop. A terminal has nothing behind its text, so there the choice only picks the glyphs the spinner wave runs
 - **Icons**: Claude Desktop always draws vector icons
 - **Spinner wave**: runs the background's glyphs, so it needs a background chosen
@@ -159,7 +164,7 @@ A `statusLine` you set yourself, in any settings file, is left alone and is the 
 
 If you set the script up by hand for an earlier version, with a copy in `~/.claude` and a `statusLine` in `settings.json`, that copy keeps being the one drawn. Remove the key, and the copy, to have the plugin run the script it ships. To keep the copy instead, copy the new script over it: the capsule switches need the current one.
 
-The script follows the palette, and draws the capsules the Prompt page leaves on. The plugin keeps both as text in `nightpub-ui/palette` under the Claude configuration directory (`~/.claude`, or `CLAUDE_CONFIG_DIR`): one line for the palette's colours and, where a capsule is hidden, a second naming the capsules to draw. It writes the file when a session starts and when either changes. The script reads the two lines as text, never runs them, and takes each only if it holds nothing but what it expects. Otherwise it draws every capsule in Catppuccin Mocha, as it does without the plugin. In a NightPub palette the capsules use fewer hues: the accent for the model, plain capsules for the directory and the cost.
+The script follows the palette, in the half the terminal's mode wears, and draws the capsules the Prompt page leaves on. The plugin keeps both as text in `nightpub-ui/palette` under the Claude configuration directory (`~/.claude`, or `CLAUDE_CONFIG_DIR`): one line for the palette's colours and, where a capsule is hidden, a second naming the capsules to draw. It writes the file when a session starts and when either changes. The script reads the two lines as text, never runs them, and takes each only if it holds nothing but what it expects. Otherwise it draws every capsule in Catppuccin Mocha, as it does without the plugin. With the palette off and the terminal's mode on day, it draws them in Catppuccin Latte. In a NightPub palette the capsules use fewer hues: the accent for the model, plain capsules for the directory and the cost.
 
 ## Upgrading from capsule-panel
 
@@ -182,7 +187,7 @@ node scripts/preview.mjs /path/to/an/empty/folder
 
 `tsconfig.json` extends `.claude-plugin/types/tsconfig.json`, which Claude Code writes the first time it loads the plugin, so run the plugin once before type-checking. The declarations it lays down are the build's own; type-check against a build that is 2.1.325 or later.
 
-`scripts/preview.mjs` writes a page that shows every background in every palette the way Claude Desktop draws them, with a quick version of each to watch its events without waiting. `scripts/build-terminal-themes.mjs` writes `themes/` from `hooks/palettes.ts`, and `scripts/bake-mark.mjs` bakes the NightPub mark into the cells the backgrounds draw.
+`scripts/preview.mjs` writes a page that shows every background in every palette, by night and by day, the way Claude Desktop draws them, with a quick version of each to watch its events without waiting. `scripts/build-terminal-themes.mjs` writes `themes/` from `hooks/palettes.ts`, a dark and a light theme for each palette, and `scripts/bake-mark.mjs` bakes the NightPub mark into the cells the backgrounds draw.
 
 ## License
 

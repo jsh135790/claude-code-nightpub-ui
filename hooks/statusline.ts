@@ -1,7 +1,8 @@
 import type { EngineInterface } from 'claude-code'
 
+import type { Mode } from '../types'
 import type { PaletteChoice } from './look'
-import { PALETTES } from './palettes'
+import { paletteOf } from './palettes'
 import type { Palette } from './palettes'
 
 // The status line is a shell script the terminal runs on its own. Where the
@@ -13,6 +14,11 @@ import type { Palette } from './palettes'
 //
 //   nightpub-ui/1 <palette id> <nine R;G;B colours> end      (or: nightpub-ui/1 off end)
 //   nightpub-ui/1 show <the capsules to draw> end            (only where some are hidden)
+//
+// The palette id names the half the terminal's mode wears: `ink` by night,
+// `ink-light` by day. With the palette off, a terminal on day says
+// `nightpub-ui/1 latte end`, and the script takes Catppuccin Latte for its
+// own Mocha; a script from before 0.6.0 reads that line as any other.
 //
 // The script takes the colours, and the capsules, only from a line that reads
 // exactly so: any other line, or none, and it draws every capsule in its own
@@ -44,16 +50,19 @@ const inks = (p: Palette): string[] => [
 /** `#rrggbb` as the `R;G;B` an SGR colour takes. */
 const triplet = (hex: string): string => [1, 3, 5].map(at => Number.parseInt(hex.slice(at, at + 2), 16)).join(';')
 
-/** The file's first line: the palette. */
-export const paletteLine = (choice: PaletteChoice): string =>
-  choice === 'off' ? `${MAGIC} off end\n` : `${MAGIC} ${choice} ${inks(PALETTES[choice]).map(triplet).join(' ')} end\n`
+/** The file's first line: the palette, the half of it the terminal's mode wears. */
+export const paletteLine = (choice: PaletteChoice, mode: Mode): string => {
+  if (choice === 'off') return `${MAGIC} ${mode === 'day' ? 'latte' : 'off'} end\n`
+  const palette = paletteOf(choice, mode)
+  return `${MAGIC} ${palette.id} ${inks(palette).map(triplet).join(' ')} end\n`
+}
 
 /**
  * The file's whole content: the palette, then the capsules to draw. With
  * every capsule shown there is no second line, which is what 0.5.0 wrote.
  */
-export const statuslineText = (choice: PaletteChoice, shown: readonly Capsule[]): string =>
-  paletteLine(choice) + (shown.length === CAPSULES.length ? '' : `${[MAGIC, 'show', ...shown, 'end'].join(' ')}\n`)
+export const statuslineText = (choice: PaletteChoice, mode: Mode, shown: readonly Capsule[]): string =>
+  paletteLine(choice, mode) + (shown.length === CAPSULES.length ? '' : `${[MAGIC, 'show', ...shown, 'end'].join(' ')}\n`)
 
 // The script itself, in the plugin's own folder.
 const SCRIPT = 'extras/statusline/statusline-command.sh'
@@ -85,15 +94,20 @@ async function paletteFile($: EngineInterface): Promise<string | undefined> {
 /**
  * Leaves the status line script what it draws with. Writes only what differs
  * from the file, and leaves no file where none was and there is nothing to
- * say: the palette off, every capsule shown.
+ * say: the palette off by night, every capsule shown.
  */
-export async function tellStatusline($: EngineInterface, choice: PaletteChoice, shown: readonly Capsule[]): Promise<void> {
+export async function tellStatusline(
+  $: EngineInterface,
+  choice: PaletteChoice,
+  mode: Mode,
+  shown: readonly Capsule[],
+): Promise<void> {
   try {
     const path = await paletteFile($)
     if (path === undefined) return
-    const text = statuslineText(choice, shown)
+    const text = statuslineText(choice, mode, shown)
     const current = await $.fs.read(path).catch(() => undefined)
-    const isUnsaid = current === undefined && choice === 'off' && shown.length === CAPSULES.length
+    const isUnsaid = current === undefined && choice === 'off' && mode === 'night' && shown.length === CAPSULES.length
     if (current === text || isUnsaid) return
     await $.fs.write(path, text)
   } catch {

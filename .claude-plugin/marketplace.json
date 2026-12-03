@@ -4,13 +4,13 @@
     "name": "jsh135790"
   },
   "metadata": {
-    "description": "NightPub's dark look for Claude Code and Claude Desktop, with a live usage panel that wears it."
+    "description": "NightPub's look for Claude Code and Claude Desktop, by night or by day, with a live usage panel that wears it."
   },
   "plugins": [
     {
       "name": "nightpub-ui",
       "source": "./",
-      "description": "NightPub's dark look for Claude Code with a live usage panel: three palettes, two animated backgrounds, and a pane for context, cost, rate limits and activity, plus a live band above the prompt while Claude works. Everything is chosen on the pane's settings page."
+      "description": "NightPub's look for Claude Code, by night or by day, with a live usage panel: three palettes with a dark and a light half each, two animated backgrounds, and a pane for context, cost, rate limits and activity, plus a live band above the prompt while Claude works. Everything is chosen on the pane's settings page."
     }
   ]
 }

@@ -23,6 +23,12 @@ export type GlyphSeaInput = {
   ground: string
   /** Seconds to the first ripple and between ripples. */
   ripple?: { first: number; every: number }
+  /**
+   * How strongly the sea and its ripples are inked, 1 when absent. Dark
+   * glyphs on a light ground read heavier than light ones on a dark ground, so
+   * a day look turns them down. The mark keeps its full accent.
+   */
+  strength?: number
 }
 
 // The sea's grid: loose cells, a glyph with air beside it.
@@ -312,6 +318,7 @@ function bandTimes(floor: number, samples: number): number[] {
 /** The whole scene for one look. The same input gives the same text. */
 export function buildGlyphSea(input: GlyphSeaInput): string {
   const { first, every } = input.ripple ?? { first: 6, every: 60 }
+  const strength = input.strength ?? 1
   const markWidth = MARK_COLS * MARK_CELL.width
   const markHeight = MARK_ROWS * MARK_CELL.height
   // The mark's own box against the scene's bottom right corner.
@@ -400,8 +407,8 @@ export function buildGlyphSea(input: GlyphSeaInput): string {
     driftSteps('x', COLS, -CW, STEP_X) +
     driftSteps('y', ROWS, CH, STEP_Y) +
     `</pattern>` +
-    `<pattern id="np-sea" href="#np-grid"><use href="#np-g" opacity=".18"/></pattern>` +
-    `<pattern id="np-lit" href="#np-grid"><use href="#np-g" opacity=".8"/></pattern>` +
+    `<pattern id="np-sea" href="#np-grid"><use href="#np-g" opacity="${num(0.18 * strength, 2)}"/></pattern>` +
+    `<pattern id="np-lit" href="#np-grid"><use href="#np-g" opacity="${num(0.8 * strength, 2)}"/></pattern>` +
     crestTile(
       'np-mid',
       [
@@ -410,7 +417,7 @@ export function buildGlyphSea(input: GlyphSeaInput): string {
         [GLYPHS.star, GLYPHS.equals, GLYPHS.plus],
       ],
       input.ground,
-      0.55 * WAVE_GAIN,
+      0.55 * WAVE_GAIN * strength,
     ) +
     crestTile(
       'np-heavy',
@@ -420,7 +427,7 @@ export function buildGlyphSea(input: GlyphSeaInput): string {
         [GLYPHS.at, GLYPHS.percent, GLYPHS.at],
       ],
       input.ground,
-      0.85 * WAVE_GAIN,
+      0.85 * WAVE_GAIN * strength,
     ) +
     markTile('np-m-at', GLYPHS.at, input) +
     markTile('np-m-hash', GLYPHS.hash, input) +
